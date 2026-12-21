@@ -440,14 +440,14 @@ function renderStats() {
 
 /** Everything about an entry sits under its cover; the art itself stays clean. */
 function underCover(title, meta, note, score, scoreText = dispScore(score)) {
-  return `<span class="cinfo"><span class="ctext"><span class="ctitle">${esc(title)}</span>${meta ? `<span class="cmeta">${esc(meta)}</span>` : ''}${note ? `<span class="cnote">${esc(note)}</span>` : ''}</span>${Number(score) ? `<span class="ring in" data-p="${Number(score) * 10}" aria-label="${esc(t('Общая оценка {n}', { n: scoreText }))}"><b>${esc(scoreText)}</b></span>` : ''}</span>`;
+  return `<span class="cinfo"><span class="ctext"><span class="ctitle">${esc(title)}</span>${meta ? `<span class="cmeta">${esc(meta)}</span>` : ''}${note ? `<span class="cnote">${esc(note.replace(/(\d+) (из|of) (\d+)$/, '$1\u00a0$2\u00a0$3'))}</span>` : ''}</span>${Number(score) ? `<span class="ring in" data-p="${Number(score) * 10}" aria-label="${esc(t('Общая оценка {n}', { n: scoreText }))}"><b>${esc(scoreText)}</b></span>` : ''}</span>`;
 }
 
 function cardHTML(c, e, eager = false) {
   const v = e.values;
   // Status is worth a line only when it is not simply "finished".
   const note = isPlanned(e) || v.status === 'бросил' ? t(v.status) : isActive(v) ? progressText(c, v) || t(v.status)
-    : !Number(v.overall) ? (readOnly() ? t('без оценки') : t('Поставить оценку')) : v.series || '';
+    : !Number(v.overall) ? (readOnly() ? t('без оценки') : t('Поставить оценку')) : /\p{L}/u.test(v.series || '') ? v.series : ''; // a bare "1-2" says nothing on a card
   const meta = creatorOf(v) || [v.year, v.genre?.split(',')[0]].filter(Boolean).join(', ');
   const cls = (v.status === 'бросил' ? ' dropped' : isPlanned(e) ? ' planned' : '') + (state.select?.has(e.id) ? ' sel' : '');
   return `<button type="button" class="card${cls}" data-id="${esc(e.id)}"${state.select ? ` aria-pressed="${state.select.has(e.id)}"` : ''}>
@@ -485,7 +485,7 @@ function seriesCardHTML(c, g, eager) {
   const total = cached?.planned || cached?.books?.length;
   return `<button type="button" class="card stack" data-id="${esc(lead.id)}" data-series="${esc(g.key)}">
     ${posterHTML(lead.values, { eager, ring: false })}
-    ${underCover(showTitle(lead.values), creatorOf(lead.values), `${g.name}, ${total ? t('{n} из {m}', { n: read.length, m: total }) : `${g.items.length} ${plural(g.items.length, SERIAL[c.id].ru, SERIAL[c.id].en)}`}`, mean ? Math.round(mean) : 0)}
+    ${underCover(showTitle(lead.values), creatorOf(lead.values), `${g.name}, ${total >= read.length ? t('{n} из {m}', { n: read.length, m: total }) : `${g.items.length} ${plural(g.items.length, SERIAL[c.id].ru, SERIAL[c.id].en)}`}`, mean ? Math.round(mean) : 0)}
   </button>`;
 }
 
@@ -3286,3 +3286,6 @@ try {
     ? t('Нет файла firebase-config.js — скопируй firebase-config.example.js и вставь конфиг проекта.')
     : t('Не удалось подключиться к Firebase: {e}', { e: err.message });
 }
+
+// The filter bar gets its backing only while it is stuck over the covers.
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 120), { passive: true });

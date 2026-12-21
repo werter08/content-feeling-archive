@@ -1156,3 +1156,6 @@ dialog.sheet.set-dlg{width:min(880px,calc(100vw - 32px))}
 }
 .srow.overall .dots button.on{border-color:var(--line)}
 @media(hover:none){.set-pane section:has(.keys){display:none}}
+body:not(.scrolled) .toolbar{background:none}
+@media(min-width:1024px){body.scrolled .toolbar{background:none}
+  body.scrolled .toolbar::before{content:"";position:absolute;z-index:-1;inset:0 -100vmax;background:var(--bg)}}

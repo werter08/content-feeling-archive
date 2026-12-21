@@ -8,7 +8,7 @@ The app is live and complete. The redesign is live; see [DESIGN_BRIEF.md](DESIGN
 | 1. Archive screen in several directions | done: A. Полка (bookshelf), B. Кинозал (cinema at night), C. Карточки (collector's cards) |
 | 2. Owner picks a direction | done: keep the current look (Unbounded + Onest, dark purple, one accent per catalog) and fix its usability. Canvas page "3. Current design, improved" |
 | 3. All screens in that direction | done for desktop: archive, book, scores, «Для тебя», «Мой год», «Люди», settings |
-| 4. Code rewritten to match | done and live (build 2026-12-22.3), phone layout included. «Мой год» and «Люди» in the app are simpler than on the canvas |
+| 4. Code rewritten to match | done and live (build 2026-12-22.4), phone layout included. «Мой год» and «Люди» in the app are simpler than on the canvas |
 
 **Design canvas** (company accounts with access): https://claude.ai/artifact/8grWiDhoc2wF1wz1UWicQ2. The three versions share one `Cover` component; phone frames show the same file at 390 px. Books, scores and covers on it are samples.
 
