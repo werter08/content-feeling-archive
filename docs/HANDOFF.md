@@ -6,13 +6,15 @@ The app is live and complete. A redesign is starting; see [DESIGN_BRIEF.md](DESI
 | Step | State |
 |---|---|
 | 1. Archive screen in several directions | done: A. Полка (bookshelf), B. Кинозал (cinema at night), C. Карточки (collector's cards) |
-| 2. Owner picks a direction | next |
+| 2. Owner picks a direction | leaning to cards, but calmer: D. neutral cards (web only), waiting for the owner's OK |
 | 3. All screens in that direction | |
 | 4. Code rewritten to match | |
 
 **Design canvas** (company accounts with access): https://claude.ai/artifact/8grWiDhoc2wF1wz1UWicQ2. The three versions share one `Cover` component; phone frames show the same file at 390 px. Books, scores and covers on it are samples.
 
 The owner chose a fresh start: no existing design system. The picked version becomes the design system for all screens.
+
+Version D uses the "Warm Concrete" palette from [media.io](https://www.media.io/color-palette/neutral-color-palette.html): `#F4F4F2 #D6D6D2 #B0B0AA #7C7C74 #3D3D38`, plus `#55554E` for small text (the palette's mid-grey is too faint for it). Font: Geologica.
 
 Update this table when a step is done, and link the chosen design here.
 
