@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Архив впечатлений",
+  "short_name": "Архив",
+  "description": "Личный архив фильмов, книг, сериалов и игр",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#110c16",
+  "theme_color": "#110c16",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Фильмы", "url": "/#films" },
+    { "name": "Книги", "url": "/#books" },
+    { "name": "Сериалы", "url": "/#series" },
+    { "name": "Игры", "url": "/#games" }
+  ]
+}

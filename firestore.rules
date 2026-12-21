@@ -1,0 +1,285 @@
+rules_version = '2';
+
+// users/{uid}                                   profile: name, handle, public flag, hidden catalogs, settings
+// users/{uid}/catalogs/{catalog}/entries/{id}   the archive
+// …/entries/{id}/quotes/{quoteId}                saved quotes of an entry
+// users/{uid}/lists/{listId}                     own lists: name + references to entries, owner only
+// handles/{handle}                              username -> uid, unique by document id
+//
+// users/{uid}/private/share                      { key } secret of the "by link" mode, owner only
+// users/{uid}/guests/{visitor}                   { key } a visitor proving they have the link
+// directory/{uid}                                card on the people page, with a like counter
+// directory/{uid}/likes/{visitor}                one like per account
+//
+// users/{uid}/blocks/{visitor}                   accounts this user blocked
+// reports/{target_reporter}                      complaints, readable by moderators only
+// moderation/{uid}                               archives hidden by a moderator
+// admins/{uid}                                   moderators; created in the Firebase console only
+//
+// profile.access: closed | link | list. Hidden catalogs are never readable by others.
+//   list: public == true, anyone may read. link: only accounts whose guest document
+//   holds the CURRENT key, so replacing the key cuts off everybody at once.
+// Detailed field validation (scores 1-10, dates...) happens in the client;
+// these rules enforce ownership, document shape and size limits.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function profile(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Hidden by a moderator: not listed, not readable by username.
+    function isHidden(uid) {
+      return exists(/databases/$(database)/documents/moderation/$(uid));
+    }
+
+    function isBlocked(uid) {
+      return request.auth != null && exists(/databases/$(database)/documents/users/$(uid)/blocks/$(request.auth.uid));
+    }
+
+    function shareKey(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)/private/share).data.key;
+    }
+
+    function isGuest(uid) {
+      return request.auth != null
+        && profile(uid).get('access', '') == 'link'
+        && exists(/databases/$(database)/documents/users/$(uid)/guests/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(uid)/guests/$(request.auth.uid)).data.key == shareKey(uid);
+    }
+
+    function isOpen(uid, catalog) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && !(catalog in profile(uid).get('hidden', []))
+        && !isBlocked(uid)
+        && ((profile(uid).get('public', false) == true && !isHidden(uid)) || isGuest(uid));
+    }
+
+    // An archive that is not public must not have a visible card: both change in one write.
+    function cardHidden(uid) {
+      return !existsAfter(/databases/$(database)/documents/directory/$(uid))
+        || getAfter(/databases/$(database)/documents/directory/$(uid)).data.listed == false;
+    }
+
+    function validProfile() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'handle', 'public', 'access', 'hidden', 'settings', 'updatedAt'])
+        && (!('name' in d) || (d.name is string && d.name.size() <= 60))
+        && (!('handle' in d) || (d.handle is string && d.handle.matches('^[a-z0-9_]{3,24}$')))
+        && (!('public' in d) || d.public is bool)
+        && (!('access' in d) || (d.access in ['closed', 'link', 'list'] && d.get('public', false) == (d.access == 'list')))
+        && (!('hidden' in d) || (d.hidden is list && d.hidden.size() <= 4))
+        && (!('settings' in d) || (d.settings is map && d.settings.size() <= 12))
+        && d.updatedAt == request.time;
+    }
+
+    function validEntry() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['values', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['values', 'createdAt', 'updatedAt'])
+        && d.values is map
+        && d.values.size() <= 40
+        && d.values.title is string
+        && d.values.title.size() > 0
+        && d.values.title.size() <= 200
+        && (!('notes' in d.values) || (d.values.notes is string && d.values.notes.size() <= 20000))
+        && d.updatedAt == request.time;
+    }
+
+    function validQuote() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['text', 'page', 'pos', 'src', 'at', 'createdAt'])
+        && d.keys().hasAll(['text', 'src', 'at', 'createdAt'])
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 5000
+        && d.src in ['readera', 'manual']
+        && d.at is int
+        && (!('page' in d) || (d.page is int && d.page > 0 && d.page < 100000))
+        && (!('pos' in d) || ((d.pos is float || d.pos is int) && d.pos >= 0 && d.pos <= 1))
+        && d.createdAt == request.time;
+    }
+
+    function validList() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'items', 'ranked', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['name', 'items', 'ranked', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.items is list && d.items.size() <= 300
+        && d.ranked is bool
+        && d.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid) || (!isBlocked(uid)
+        && ((resource.data.get('public', false) == true && !isHidden(uid)) || isGuest(uid)));
+      allow create, update: if isOwner(uid) && validProfile()
+        && (request.resource.data.get('public', false) == true || cardHidden(uid));
+      allow delete: if isOwner(uid) && cardHidden(uid);
+
+      match /private/share {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['key', 'updatedAt'])
+          && request.resource.data.key.matches('^[A-Za-z0-9_-]{32}$')
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      match /blocks/{visitor} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && visitor != uid
+          && request.resource.data.keys().hasOnly(['name', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.at == request.time;
+      }
+
+      match /lists/{listId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) && validList() && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(uid) && validList() && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
+      match /guests/{visitor} {
+        allow get: if isOwner(uid) || isOwner(visitor);
+        allow list: if isOwner(uid);
+        allow delete: if isOwner(uid) || isOwner(visitor);
+        allow create, update: if isOwner(visitor) && visitor != uid && !isBlocked(uid)
+          && profile(uid).get('access', '') == 'link'
+          && request.resource.data.keys().hasOnly(['key', 'at'])
+          && request.resource.data.key == shareKey(uid)
+          && request.resource.data.at == request.time;
+      }
+
+      match /catalogs/{catalog}/entries/{entryId} {
+        allow read: if isOwner(uid) || isOpen(uid, catalog);
+        allow delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && catalog in ['films', 'books', 'series', 'games']
+          && validEntry()
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner(uid)
+          && validEntry()
+          && request.resource.data.createdAt == resource.data.createdAt;
+
+        // Saved quotes (ReadEra import or pasted by hand). Visible wherever the entry is.
+        match /quotes/{quoteId} {
+          allow read: if isOwner(uid) || isOpen(uid, catalog);
+          allow delete: if isOwner(uid);
+          allow create, update: if isOwner(uid) && validQuote();
+        }
+      }
+    }
+
+    // ---------- people page ----------
+    function okTop(list, i) {
+      return list.size() <= i || (list[i].keys().hasOnly(['title', 'poster'])
+        && list[i].title is string && list[i].title.size() <= 200
+        && list[i].poster is string && list[i].poster.size() <= 500);
+    }
+
+    function validCard(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['listed', 'likes', 'name', 'handle', 'counts', 'top', 'listedAt', 'updatedAt'])
+        && d.keys().hasAll(['listed', 'likes', 'name', 'handle', 'counts', 'top', 'listedAt', 'updatedAt'])
+        && d.listed is bool
+        && d.name is string && d.name.size() <= 60
+        && d.handle is string
+        && d.counts is map && d.counts.keys().hasOnly(['films', 'books', 'series', 'games'])
+        && d.counts.get('films', 0) is int && d.counts.get('books', 0) is int
+        && d.counts.get('series', 0) is int && d.counts.get('games', 0) is int
+        && d.top is list && d.top.size() <= 5
+        && okTop(d.top, 0) && okTop(d.top, 1) && okTop(d.top, 2) && okTop(d.top, 3) && okTop(d.top, 4)
+        && d.updatedAt == request.time
+        && (d.listed
+          ? !existsAfter(/databases/$(database)/documents/moderation/$(uid))
+            && getAfter(/databases/$(database)/documents/users/$(uid)).data.get('access', '') == 'list'
+            && getAfter(/databases/$(database)/documents/handles/$(d.handle)).data.uid == uid
+          : d.name == '' && d.handle == '' && d.counts.size() == 0 && d.top.size() == 0);
+    }
+
+    function likePath(uid) {
+      return /databases/$(database)/documents/directory/$(uid)/likes/$(request.auth.uid);
+    }
+
+    // The counter moves by one, together with the visitor's own like document.
+    function likeStep(uid) {
+      let was = resource.data.likes;
+      let now = request.resource.data.likes;
+      return request.auth != null && request.auth.uid != uid && !isBlocked(uid)
+        && resource.data.listed == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && ((now == was + 1 && !exists(likePath(uid)) && existsAfter(likePath(uid)))
+          || (now == was - 1 && now >= 0 && exists(likePath(uid)) && !existsAfter(likePath(uid))));
+    }
+
+    match /directory/{uid} {
+      allow get: if isOwner(uid) || (request.auth != null && resource.data.listed == true);
+      allow list: if request.auth != null && resource.data.listed == true && request.query.limit <= 30;
+      allow create: if isOwner(uid) && validCard(uid)
+        && request.resource.data.likes == 0 && request.resource.data.listedAt == request.time;
+      // Never deleted, only blanked: otherwise relisting would lose the likes.
+      allow update: if likeStep(uid)
+        || (isAdmin() && validCard(uid) && request.resource.data.listed == false
+          && request.resource.data.likes == resource.data.likes && request.resource.data.listedAt == resource.data.listedAt)
+        || (isOwner(uid) && validCard(uid)
+        && request.resource.data.likes == resource.data.likes
+        && request.resource.data.listedAt == (request.resource.data.listed && !resource.data.listed ? request.time : resource.data.listedAt));
+
+      match /likes/{visitor} {
+        allow get: if isOwner(visitor);
+        allow create: if isOwner(visitor) && visitor != uid
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+          && getAfter(/databases/$(database)/documents/directory/$(uid)).data.likes == get(/databases/$(database)/documents/directory/$(uid)).data.likes + 1;
+        allow delete: if isOwner(visitor)
+          && getAfter(/databases/$(database)/documents/directory/$(uid)).data.likes == get(/databases/$(database)/documents/directory/$(uid)).data.likes - 1;
+      }
+    }
+
+    match /reports/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if request.auth != null
+        && id == request.resource.data.target + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['target', 'by', 'reason', 'name', 'handle', 'at'])
+        && request.resource.data.keys().hasAll(['target', 'by', 'reason', 'name', 'handle', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.target != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.target))
+        && request.resource.data.reason in ['spam', 'abuse', 'sexual', 'fake', 'other']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 24
+        && request.resource.data.at == request.time;
+    }
+
+    match /moderation/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'handle', 'at'])
+        && request.resource.data.at == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+    }
+
+    match /handles/{handle} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && handle.matches('^[a-z0-9_]{3,24}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

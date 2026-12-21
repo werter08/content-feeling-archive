@@ -1,0 +1,7 @@
+{
+  "indexes": [
+    { "collectionGroup": "directory", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "listed", "order": "ASCENDING" }, { "fieldPath": "likes", "order": "DESCENDING" }] },
+    { "collectionGroup": "directory", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "listed", "order": "ASCENDING" }, { "fieldPath": "listedAt", "order": "DESCENDING" }] }
+  ],
+  "fieldOverrides": []
+}
