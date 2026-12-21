@@ -1159,3 +1159,12 @@ dialog.sheet.set-dlg{width:min(880px,calc(100vw - 32px))}
 body:not(.scrolled) .toolbar{background:none}
 @media(min-width:1024px){body.scrolled .toolbar{background:none}
   body.scrolled .toolbar::before{content:"";position:absolute;z-index:-1;inset:0 -100vmax;background:var(--bg)}}
+/* scrolled: header and filters are one solid surface, and the glow behind the page fades out */
+body::before{transition:opacity .25s}
+body.scrolled::before{opacity:0}
+body.scrolled .top{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(min-width:1024px){
+  body.scrolled[data-view=archive] .top{border-bottom-color:transparent}
+  body.scrolled .toolbar::before{border-bottom:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:reduce){body::before{transition:none}}
