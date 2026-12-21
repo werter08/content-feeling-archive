@@ -5,10 +5,14 @@ The app is live and complete. A redesign is starting; see [DESIGN_BRIEF.md](DESI
 
 | Step | State |
 |---|---|
-| 1. Archive screen in several directions | next |
-| 2. Owner picks a direction | |
+| 1. Archive screen in several directions | done: A. Полка (bookshelf), B. Кинозал (cinema at night), C. Карточки (collector's cards) |
+| 2. Owner picks a direction | next |
 | 3. All screens in that direction | |
 | 4. Code rewritten to match | |
+
+**Design canvas** (company accounts with access): https://claude.ai/artifact/8grWiDhoc2wF1wz1UWicQ2. The three versions share one `Cover` component; phone frames show the same file at 390 px. Books, scores and covers on it are samples.
+
+The owner chose a fresh start: no existing design system. The picked version becomes the design system for all screens.
 
 Update this table when a step is done, and link the chosen design here.
 
