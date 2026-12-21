@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Bump on every deploy that changes headers: an unchanged page is revalidated (304) and the browser keeps its old CSP. -->
-<meta name="build" content="2026-12-22.2">
+<meta name="build" content="2026-12-22.3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Архив впечатлений</title>
 <meta name="description" content="Личный архив фильмов, книг, сериалов и игр: оценки по категориям, заметки, постеры и подборки от ИИ.">
@@ -62,9 +62,10 @@
     <a class="logo" href="#" aria-label="Архив впечатлений">Архив<span>впечатлений</span></a>
     <nav class="tabs" id="tabs" aria-label="Каталоги" hidden></nav>
     <div class="account" id="account" hidden>
-      <span id="who"></span>
-      <button type="button" class="icon-btn" id="peopleBtn" aria-label="Люди" title="Люди"><svg class="ic"><use href="#i-people"/></svg></button>
-      <button type="button" class="icon-btn owner-only" id="meBtn" aria-label="Итоги, вкус, списки и цитаты" title="Итоги, вкус, списки и цитаты"><svg class="ic"><use href="#i-chart"/></svg></button>
+      <span id="who" hidden></span>
+      <button type="button" class="nav-btn owner-only" id="recsNav" title="Для тебя"><svg class="ic"><use href="#i-spark"/></svg><span>Для тебя</span></button>
+      <button type="button" class="nav-btn owner-only" id="meBtn" title="Мой год"><svg class="ic"><use href="#i-chart"/></svg><span>Мой год</span></button>
+      <button type="button" class="nav-btn" id="peopleBtn" title="Люди"><svg class="ic"><use href="#i-people"/></svg><span>Люди</span></button>
       <button type="button" class="icon-btn" id="settingsBtn" aria-label="Настройки"><svg class="ic"><use href="#i-gear"/></svg></button>
     </div>
   </div>
@@ -92,17 +93,15 @@
         <a class="btn sm" id="pubMine" href="#">Мой архив</a>
       </div>
       <div class="head-row">
-        <h1 id="heroTitle">Архив</h1>
+        <div class="head-l"><h1 id="heroTitle">Архив</h1><div class="arch-only"><div class="stats" id="stats" aria-live="polite"></div></div></div>
         <div class="seg owner-only" id="meSeg" role="tablist" aria-label="Обо мне" hidden>
           <button type="button" role="tab" data-page="year">Год</button>
           <button type="button" role="tab" data-page="taste">Мой вкус</button>
           <button type="button" role="tab" data-page="lists">Списки</button>
           <button type="button" role="tab" data-page="quotes">Цитаты</button>
         </div>
-        <div class="seg owner-only" id="viewSeg" role="tablist" aria-label="Раздел">
-          <button type="button" role="tab" id="viewArchive" data-view="archive" aria-selected="true">Архив</button>
-          <button type="button" role="tab" id="viewRecs" data-view="recs" aria-selected="false"><svg class="ic"><use href="#i-spark"/></svg>Для тебя</button>
-        </div>
+        <div class="seg owner-only" id="recCats" role="group" aria-label="Каталог подборки" hidden></div>
+        <button id="addBtn" class="primary owner-only arch-only" type="button"><svg class="ic"><use href="#i-plus"/></svg><span id="addLabel">Добавить</span></button>
       </div>
 
       <div id="backupBar" class="backup-bar owner-only" hidden>
@@ -120,8 +119,6 @@
       <!-- ===== archive ===== -->
       <section id="archive">
         <section id="nowRow" class="now-row" aria-label="Продолжить" hidden></section>
-        <div class="stats" id="stats" aria-live="polite"></div>
-
         <div class="toolbar">
           <label class="search">
             <svg class="ic"><use href="#i-search"/></svg>
@@ -138,29 +135,27 @@
             <option value="avg">По средней</option>
             <option value="title">По названию</option>
           </select>
-          <button type="button" class="icon-btn owner-only" id="selBtn" aria-pressed="false" title="Выбрать несколько" aria-label="Выбрать несколько"><svg class="ic"><use href="#i-select"/></svg></button>
-          <div class="seg mini" id="groupSeg" role="radiogroup" aria-label="Вид списка" hidden>
-            <button type="button" role="radio" data-group="off" title="По одной" aria-label="По одной"><svg class="ic"><use href="#i-grid"/></svg></button>
-            <button type="button" role="radio" data-group="on" title="По сериям" aria-label="По сериям"><svg class="ic"><use href="#i-stack"/></svg></button>
-          </div>
-          <button id="addBtn" class="primary owner-only" type="button"><svg class="ic"><use href="#i-plus"/></svg><span id="addLabel">Добавить</span></button>
+          <button type="button" class="dd-btn sw-btn" role="switch" aria-checked="false" id="groupSeg" hidden>По сериям<i class="sw" aria-hidden="true"></i></button>
+          <button type="button" class="dd-btn owner-only" id="selBtn" aria-pressed="false">Выбрать</button>
           <details class="io owner-only">
             <summary aria-label="Ещё действия"><svg class="ic"><use href="#i-more"/></svg></summary>
             <div class="io-pop">
               <button id="randomBtn" type="button" hidden><svg class="ic"><use href="#i-dice"/></svg>Случайное из планов</button>
               <button id="smartBtn" type="button" class="ai"><svg class="ic"><use href="#i-spark"/></svg>Импорт с ИИ</button>
               <button id="readeraBtn" type="button" hidden><svg class="ic"><use href="#i-book"/></svg>Импорт из ReadEra</button>
-              <hr>
+              <details class="io-sub"><summary><svg class="ic"><use href="#i-check"/></svg>Привести в порядок<svg class="ic chev"><use href="#i-down"/></svg></summary>
               <button id="postersBtn" type="button"><svg class="ic"><use href="#i-image"/></svg>Найти и обновить обложки</button>
               <button id="serBtn" type="button" hidden><svg class="ic"><use href="#i-stack"/></svg>Найти серии и франшизы</button>
               <button id="enBtn" type="button"><svg class="ic"><use href="#i-lang"/></svg>Добавить английские названия</button>
               <button id="kindBtn" type="button" hidden><svg class="ic"><use href="#i-book"/></svg>Определить тип книг</button>
-              <p id="postersMsg" class="muted"></p>
-              <hr>
+              </details>
+              <p id="postersMsg" class="muted" role="status"></p>
+              <details class="io-sub"><summary><svg class="ic"><use href="#i-file-down"/></svg>Таблица CSV<svg class="ic chev"><use href="#i-down"/></svg></summary>
               <button id="exportBtn" type="button"><svg class="ic"><use href="#i-file-down"/></svg>Скачать CSV</button>
               <label class="file"><svg class="ic"><use href="#i-share"/></svg>Загрузить CSV<input id="importFile" type="file" accept=".csv,text/csv"></label>
               <label class="check"><input id="importReplace" type="checkbox"> заменить текущие записи</label>
-              <p id="importMsg" class="muted"></p>
+              </details>
+              <p id="importMsg" class="muted" role="status"></p>
             </div>
           </details>
         </div>
@@ -197,8 +192,8 @@
   <div class="d-wrap">
     <div class="d-backdrop" id="dBackdrop" aria-hidden="true"></div>
     <div class="d-top">
-      <button type="button" class="icon-btn" id="dPrev" aria-label="Предыдущая"><svg class="ic"><use href="#i-left"/></svg></button>
-      <button type="button" class="icon-btn" id="dNext" aria-label="Следующая"><svg class="ic"><use href="#i-right"/></svg></button>
+      <button type="button" class="nav-step" id="dPrev" aria-label="Предыдущая"><svg class="ic"><use href="#i-left"/></svg><span></span></button>
+      <button type="button" class="nav-step" id="dNext" aria-label="Следующая"><span></span><svg class="ic"><use href="#i-right"/></svg></button>
       <span class="spacer"></span>
       <button type="button" class="icon-btn" id="dClose" aria-label="Закрыть"><svg class="ic"><use href="#i-x"/></svg></button>
     </div>
@@ -216,7 +211,7 @@
     </header>
     <div class="ed-body">
       <div id="draftBar" class="dup draft" role="status" hidden></div>
-      <section class="ed-top">
+      <section class="ed-top" id="edTop">
         <div class="ed-side">
           <div id="edPoster" class="poster ed-poster"></div>
           <div class="pctl">
@@ -225,12 +220,14 @@
           </div>
         </div>
         <div class="ed-main">
+          <div class="ed-sum"><b id="edSumT"></b><span id="edSumS" class="muted"></span></div>
           <div class="title-box">
             <label class="fld" data-fk="title"><span>Название</span><input id="f_title" data-k="title" type="text" required autocomplete="off" enterkeyhint="search"></label>
             <div id="dupBar" class="dup" role="status" hidden></div>
             <div id="gTitleEn"></div>
           </div>
           <div class="title-row">
+            <button type="button" id="edMore">Изменить данные</button>
             <button type="button" id="aiBtn" class="ai"><svg class="ic"><use href="#i-spark"/></svg>Заполнить с ИИ</button>
             <span class="info-w"><button type="button" class="info" aria-expanded="false" aria-label="Подробнее">i</button><span class="tip" role="tooltip">ИИ подставит год, жанр, автора и постер. Оценки и заметки не трогает.</span></span>
           </div>
@@ -244,14 +241,16 @@
         <div id="gKind" hidden></div>
         <div id="gScores" class="scores"></div>
       </section>
-      <section>
-        <h3>Детали</h3>
-        <div id="gMeta" class="fields"></div>
-      </section>
-      <section>
-        <h3>Заметки</h3>
-        <div id="gNotes"></div>
-      </section>
+      <div class="ed-two">
+        <section>
+          <h3>Заметки</h3>
+          <div id="gNotes"></div>
+        </section>
+        <section>
+          <h3>Детали</h3>
+          <div id="gMeta" class="fields"></div>
+        </section>
+      </div>
     </div>
     <footer class="ed-foot">
       <button type="button" id="delBtn" class="danger">Удалить</button>
@@ -266,7 +265,7 @@
 </dialog>
 
 <!-- ===== settings ===== -->
-<dialog id="settings" class="sheet narrow" aria-labelledby="setTitle">
+<dialog id="settings" class="sheet set-dlg" aria-labelledby="setTitle">
   <header class="ed-head">
     <h2 id="setTitle">Настройки</h2>
     <button type="button" class="icon-btn" id="setClose" aria-label="Закрыть"><svg class="ic"><use href="#i-x"/></svg></button>

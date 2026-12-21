@@ -11,7 +11,7 @@ const MONTHS_FULL = ['январь', 'февраль', 'март', 'апрель
 const Q_PAGE = 40;
 
 export function createMe(ctx) {
-  const { $, esc, icon, info, state, fmt1, dispScore, posterHTML, showTitle, creatorOf, cTitle, applyVars, todayISO, toast, visibleCats, ratingsFor, label } = ctx;
+  const { $, esc, icon, info, state, fmt1, dispScore, posterHTML, showTitle, creatorOf, cTitle, applyVars, todayISO, toast, visibleCats, ratingsFor, label, underCover } = ctx;
   const ui = { year: null, tasteCat: null, versus: {}, quotes: null, qErr: '', q: '', shown: Q_PAGE, shift: 0 };
   const ready = () => visibleCats().every((c) => state.entries[c.id]);
   const loading = () => `<p class="muted">${t('Загрузка…')}</p>`;
@@ -32,6 +32,7 @@ export function createMe(ctx) {
     return [y, ...(d.getMonth() === 11 ? [y + 1] : [])].map((year) => {
       const edit = ui.goalEdit === year;
       const rows = visibleCats().map((c) => ({ c, goal: goalOf(state.settings.goals, year, c.id), done: goalDone(state.entries[c.id], year) })).filter((x) => edit || x.goal);
+      if (!rows.length) return `<div class="goals-none" data-goals="${year}"><button type="button" class="sm" data-me="goal-edit">${icon('plus')}${esc(t('Цель на {y}', { y: year }))}</button></div>`;
       return `<section class="goals" data-goals="${year}"><div class="goals-h"><h2>${esc(t('Цель на {y}', { y: year }))}</h2><button type="button" class="sm" data-me="goal-edit">${edit ? t('Готово') : rows.length ? t('Изменить') : t('Поставить цель')}</button></div>
         ${rows.map(({ c, goal, done }) => `<div class="goal" data-cat-c="${c.id}"><span>${esc(cTitle(c))}</span>
           <i class="bar"><b data-w="${goal ? Math.min(100, Math.round((done / goal) * 100)) : 0}"></b></i>
@@ -51,7 +52,7 @@ export function createMe(ctx) {
         <button type="button" class="icon-btn" data-year="${years[i + 1] ?? ''}" ${years[i + 1] ? '' : 'disabled'} aria-label="${esc(t('Предыдущий год'))}">${icon('left')}</button>
         <b>${ui.year}</b>
         <button type="button" class="icon-btn" data-year="${years[i - 1] ?? ''}" ${years[i - 1] ? '' : 'disabled'} aria-label="${esc(t('Следующий год'))}">${icon('right')}</button>
-        <button type="button" class="primary" data-me="share"${r.total ? '' : ' disabled'}>${icon('share')}${t('Картинка')}</button>
+        <button type="button" class="primary" data-me="share"${r.total ? '' : ' disabled'}>${icon('share')}${t('Поделиться картинкой')}</button>
       </div>
       ${goalsHTML()}
       <div class="yr-grid">
@@ -61,7 +62,7 @@ export function createMe(ctx) {
         <div class="months"><div class="mhead"><b>${esc(t(MONTHS_FULL[top]))}</b><span>${t('самый насыщенный месяц')}</span></div>
           <div class="mbars">${r.months.map((n, m) => `<div class="m${m === top && n ? ' now' : ''}" title="${esc(t(MONTHS_FULL[m]))}: ${n}"><i data-h="${Math.round((n / max) * 100)}"></i><small>${esc(t(MONTHS_FULL[m])[0].toUpperCase())}</small></div>`).join('')}</div></div>
       </div>
-      ${r.best.length ? `<section class="me-sec"><h2>${t('Лучшее за год')}</h2><div class="grid yr-best">${r.best.map((x) => open(x.c, x.e, `${posterHTML(x.e.values)}<span class="ctitle">${esc(showTitle(x.e.values))}</span><span class="cmeta"><span>${esc(cTitle(x.c))}</span></span>`, 'card')).join('')}</div></section>` : ''}
+      ${r.best.length ? `<section class="me-sec"><h2>${t('Лучшее за год')}</h2><div class="grid yr-best">${r.best.map((x) => open(x.c, x.e, `${posterHTML(x.e.values, { ring: false })}${underCover(showTitle(x.e.values), cTitle(x.c), '', x.e.values.overall)}`, 'card')).join('')}</div></section>` : ''}
       ${r.worst ? `<section class="me-sec"><h2>${t('Разочарование года')}</h2>${rowHTML(r.worst.c, r.worst.e, dispScore(r.worst.e.values.overall))}</section>` : ''}
       ${r.genres.length || r.authors.length ? `<section class="me-sec me-two">
         ${r.genres.length ? `<div><h2>${t('Жанры года')}</h2>${tallyHTML(r.genres)}</div>` : ''}

@@ -122,7 +122,7 @@ const creatorOf = (v) => v.author || v.developer || v.director || v.creator || '
 function renderTabs() {
   $('tabs').innerHTML = visibleCats().map((c) => {
     const n = state.entries[c.id]?.filter((e) => !isPlanned(e)).length;
-    return `<button type="button" role="tab" data-cat="${c.id}" aria-selected="${!state.page && c.id === state.cat}">${esc(cTitle(c))}${n ? `<span class="n">${n}</span>` : ''}</button>`;
+    return `<button type="button" role="tab" data-cat="${c.id}" aria-selected="${!state.page && state.view === 'archive' && c.id === state.cat}">${esc(cTitle(c))}${n ? `<span class="n">${n}</span>` : ''}</button>`;
   }).join('');
 }
 
@@ -163,12 +163,13 @@ function setView(view, force) {
   $('people').hidden = true;
   $('peopleBtn').setAttribute('aria-pressed', 'false');
   $('meSeg').hidden = true;
-  $('viewSeg').hidden = false;
+  $('recCats').hidden = view !== 'recs';
+  $('recsNav').setAttribute('aria-pressed', String(view === 'recs'));
+  document.body.dataset.view = view;
   $('meBtn').setAttribute('aria-pressed', 'false');
   state.view = view;
   syncHash();
-  $('viewArchive').setAttribute('aria-selected', view === 'archive');
-  $('viewRecs').setAttribute('aria-selected', view === 'recs');
+  if (view === 'recs') $('recCats').innerHTML = visibleCats().map((c) => `<button type="button" data-rec-cat="${c.id}" aria-pressed="${c.id === state.cat}" aria-selected="${c.id === state.cat}">${esc(cTitle(c))}</button>`).join('');
   $('archive').hidden = view !== 'archive';
   $('recs').hidden = view !== 'recs';
   $('heroTitle').textContent = view === 'recs' ? t('Для тебя') : cTitle(cat());
@@ -185,7 +186,9 @@ function openPage(page, listId = null) {
   state.page = ppl || PAGES.includes(page) ? page : 'year';
   state.listId = state.page === 'lists' ? listId : null;
   syncHash();
-  for (const id of ['archive', 'recs', 'viewSeg']) $(id).hidden = true;
+  for (const id of ['archive', 'recs', 'recCats']) $(id).hidden = true;
+  $('recsNav').setAttribute('aria-pressed', 'false');
+  document.body.dataset.view = 'page';
   $('me').hidden = ppl;
   $('meSeg').hidden = ppl;
   $('people').hidden = !ppl;
@@ -277,10 +280,11 @@ const statusTone = (o) => (!o ? 'all' : o === PLANNED ? 'plan' : o === DROPPED ?
 
 function ddHTML(name, label, opts, value, lead = '', multi = null) {
   const cur = multi ? { ...opts[0], text: multi.text } : opts.find((o) => o.v === value) || opts[0];
+  const bare = ['status', 'kind'].includes(name) && !value; // an idle filter shows its name, not "everything"
   const sel = (o) => (multi ? (o.v ? multi.values.includes(o.v) : !multi.values.length) : o.v === cur.v);
   const on = name !== 'sort' && (multi ? multi.values.length > 0 : !!value); // sorting is not a filter
   return `<button type="button" class="dd-btn${on ? ' set clr' : ''}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(label)}: ${esc(cur.text)}">
-      ${lead || (cur.tone ? `<i class="dot ${cur.tone}"></i>` : '')}<span class="dd-t">${esc(cur.text)}</span>${cur.n != null ? `<span class="dd-n">${cur.n}</span>` : ''}${icon('down', 'ic dd-chev')}
+      ${bare ? '' : lead || (cur.tone ? `<i class="dot ${cur.tone}"></i>` : '')}<span class="dd-t">${esc(bare ? label : cur.text)}</span>${cur.n != null && !bare ? `<span class="dd-n">${cur.n}</span>` : ''}${icon('down', 'ic dd-chev')}
     </button>${on ? `<button type="button" class="dd-x" aria-label="${esc(t('Убрать фильтр {f}', { f: cur.text }))}" title="${esc(t('Убрать фильтр'))}">${icon('x')}</button>` : ''}
     <div class="dd-pop" role="listbox" aria-label="${esc(label)}"${multi ? ' aria-multiselectable="true"' : ''} hidden>
       <div class="dd-h">${esc(label)}</div>
@@ -420,41 +424,36 @@ function renderStats() {
   const planned = all.length - done.length;
   const overall = done.map((e) => Number(e.values.overall)).filter((n) => n >= 1);
   const mean = overall.length ? overall.reduce((a, b) => a + b, 0) / overall.length : null;
-  const best = done.filter((e) => e.avg != null).sort((a, b) => b.avg - a.avg)[0];
   const year = String(new Date().getFullYear());
   const months = Array(12).fill(0);
   for (const e of done) if (!isActive(e.values) && (e.values.date || '').startsWith(year)) months[Number(e.values.date.slice(5, 7)) - 1]++;
   const thisYear = months.reduce((a, b) => a + b, 0);
-  const max = Math.max(1, ...months);
-  const now = new Date().getMonth();
   const goal = readOnly() ? 0 : goalOf(state.settings.goals, year, c.id);
   const reached = goalDone(all, year);
   $('stats').hidden = !all.length;
-  $('stats').innerHTML = `
-    <div class="fig"><b>${done.length}</b><span>${planned ? t('в архиве · ещё {n} в планах', { n: planned }) : t('в архиве')}</span></div>
-    <div class="fig"><b>${fmt1(mean)}</b><span>${t('средняя общая оценка')}</span></div>
-    ${best ? `<button type="button" class="fig best" data-open="${esc(best.id)}">
-      ${posterHTML(best.values, { cls: 'mini', ring: false })}
-      <span class="best-t"><small>${t('Лучшее по средней · {n}', { n: fmt1(best.avg) })}</small><b>${esc(showTitle(best.values))}</b></span>
-    </button>` : `<div class="fig"><b>—</b><span>${t('лучшее появится после оценок')}</span></div>`}
-    <div class="months" aria-label="${esc(t('По месяцам за {y}', { y: year }))}">
-      ${goal ? `<div class="mhead"><b>${reached}</b><span>${esc(t('из {n} · цель на {y}', { n: goal, y: year }))}</span></div><i class="bar"><b data-w="${Math.min(100, Math.round((reached / goal) * 100))}"></b></i>` : `<div class="mhead"><b>${thisYear}</b><span>${t('за {y} год', { y: year })}</span></div>`}
-      <div class="mbars">${months.map((n, i) => `<div class="m${i === now ? ' now' : ''}" title="${t(MONTHS[i])}: ${n}"><i data-h="${Math.round((n / max) * 100)}"></i><small>${t(MONTHS[i])[0]}</small></div>`).join('')}</div>
-    </div>`;
-  applyVars($('stats'));
+  const count = goal ? `<b>${esc(t('{n} из {m}', { n: reached, m: goal }))}</b>` : `<b>${thisYear}</b>`;
+  const yearText = `${count} ${esc(t('за {y} год', { y: year }))}`;
+  $('stats').innerHTML = `${readOnly() ? `<span>${yearText}</span>` : `<button type="button" data-year-page title="${esc(t('Мой год'))}">${yearText}</button>`}
+    ${mean != null ? `<span>${esc(t('средняя'))} <b>${fmt1(mean)}</b></span>` : ''}
+    ${planned ? `<span>${esc(t('в планах'))} <b>${planned}</b></span>` : ''}`;
+}
+
+/** Everything about an entry sits under its cover; the art itself stays clean. */
+function underCover(title, meta, note, score, scoreText = dispScore(score)) {
+  return `<span class="cinfo"><span class="ctext"><span class="ctitle">${esc(title)}</span>${meta ? `<span class="cmeta">${esc(meta)}</span>` : ''}${note ? `<span class="cnote">${esc(note)}</span>` : ''}</span>${Number(score) ? `<span class="ring in" data-p="${Number(score) * 10}" aria-label="${esc(t('Общая оценка {n}', { n: scoreText }))}"><b>${esc(scoreText)}</b></span>` : ''}</span>`;
 }
 
 function cardHTML(c, e, eager = false) {
   const v = e.values;
-  const meta = [v.year, creatorOf(v) || v.genre?.split(',')[0]].filter(Boolean).join(' · ');
+  // Status is worth a line only when it is not simply "finished".
+  const note = isPlanned(e) || v.status === 'бросил' ? t(v.status) : isActive(v) ? progressText(c, v) || t(v.status)
+    : !Number(v.overall) ? (readOnly() ? t('без оценки') : t('Поставить оценку')) : v.series || '';
+  const meta = creatorOf(v) || [v.year, v.genre?.split(',')[0]].filter(Boolean).join(', ');
   const cls = (v.status === 'бросил' ? ' dropped' : isPlanned(e) ? ' planned' : '') + (state.select?.has(e.id) ? ' sel' : '');
   return `<button type="button" class="card${cls}" data-id="${esc(e.id)}"${state.select ? ` aria-pressed="${state.select.has(e.id)}"` : ''}>
-    ${posterHTML(v, { eager, extra: // chips live inside the poster so they move with it on hover
-      (v.status ? `<span class="pstat">${esc(t(v.status))}</span>` : '') + (v.series ? `<span class="pser" title="${esc(v.series)}">${esc(serChip(v))}</span>` : '')
-      + (!Number(v.overall) && !isPlanned(e) && !isActive(v) ? `<span class="pnone">${t('без оценки')}</span>` : '')
-      + (state.select ? `<span class="cbox" aria-hidden="true">${icon('check')}</span>` : '') })}
-    <span class="ctitle">${esc(showTitle(v))}</span>
-    <span class="cmeta"><span>${esc(meta)}</span>${e.avg != null ? `<b data-pre="${esc(t('ср. '))}">${fmt1(e.avg)}</b>` : ''}</span>
+    ${posterHTML(v, { eager, extra:
+      state.select ? `<span class="cbox" aria-hidden="true">${icon('check')}</span>` : '', ring: false })}
+    ${underCover(showTitle(v), meta, note, v.overall)}
   </button>`;
 }
 
@@ -485,10 +484,8 @@ function seriesCardHTML(c, g, eager) {
   const cached = cachedSeries(c.id, lead.values);
   const total = cached?.planned || cached?.books?.length;
   return `<button type="button" class="card stack" data-id="${esc(lead.id)}" data-series="${esc(g.key)}">
-    ${posterHTML({ ...lead.values, overall: mean ? String(Math.round(mean)) : '' }, { eager, extra:
-      `<span class="pstat">${esc(t('Серия'))}</span><span class="pser">${esc(total ? t('{n} из {m}', { n: read.length, m: total }) : `${g.items.length} ${plural(g.items.length, SERIAL[c.id].ru, SERIAL[c.id].en)}`)}</span>` })}
-    <span class="ctitle">${esc(showTitle(lead.values))}</span>
-    <span class="cmeta"><span>${esc([t('Серия «{s}»', { s: g.name }), t(SERIAL[c.id].done, { n: read.length })].join(' · '))}</span>${mean != null ? `<b data-pre="${esc(t('ср. '))}">${fmt1(mean)}</b>` : ''}</span>
+    ${posterHTML(lead.values, { eager, ring: false })}
+    ${underCover(showTitle(lead.values), creatorOf(lead.values), `${g.name}, ${total ? t('{n} из {m}', { n: read.length, m: total }) : `${g.items.length} ${plural(g.items.length, SERIAL[c.id].ru, SERIAL[c.id].en)}`}`, mean ? Math.round(mean) : 0)}
   </button>`;
 }
 
@@ -546,7 +543,7 @@ function renderArchive() {
   const list = visibleEntries();
   const grouping = !!SERIAL[c.id] && state.settings.groupSeries && !state.select;
   $('groupSeg').hidden = !SERIAL[c.id] || (c.id !== 'books' || readOnly()) && !(state.entries[c.id] || []).some((e) => e.values.series);
-  $('groupSeg').querySelectorAll('[data-group]').forEach((b) => { const on = String((b.dataset.group === 'on') === !!grouping); b.setAttribute('aria-checked', on); b.setAttribute('aria-selected', on); });
+  $('groupSeg').setAttribute('aria-checked', String(grouping));
   $('list').innerHTML = (grouping ? groupBySeries(list) : list).map((e, i) => (e.group ? seriesCardHTML(c, e, i < 8) : cardHTML(c, e, i < 8))).join('');
   applyVars($('list'));
   const total = (state.entries[c.id] || []).length;
@@ -608,6 +605,13 @@ const canFly = () => 'popover' in HTMLElement.prototype && !document.hidden && !
 const detailCover = () => $('dBody').querySelector('.sw-slide.cur .d-poster') || $('dBody').querySelector('.d-poster');
 const inView = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
 
+/** Focus goes to the window itself, so no button lights up before the keyboard is used. */
+function openSheet(d) {
+  d.tabIndex = -1;
+  d.showModal();
+  d.focus({ preventScroll: true });
+}
+
 function openDetail(id, from = null) {
   landCover?.();
   const start = from && canFly() && inView(from) ? from.getBoundingClientRect() : null;
@@ -617,7 +621,7 @@ function openDetail(id, from = null) {
   let ready;
   if (start) morphing = new Promise((r) => { ready = r; }); // the series carousel waits: it replaces the cover
   renderDetail();
-  if (!$('detail').open) $('detail').showModal();
+  if (!$('detail').open) openSheet($('detail'));
   $('dBody').scrollTop = 0;
   if (!start) return;
   morphing = null;
@@ -648,8 +652,13 @@ function renderDetail() {
   $('dBackdrop').style.setProperty('--hue', hue(v.title));
   const list = detailList();
   const i = list.findIndex((x) => x.id === e.id);
-  $('dPrev').disabled = i <= 0;
-  $('dNext').disabled = i < 0 || i >= list.length - 1;
+  for (const [id, x, word] of [['dPrev', i > 0 ? list[i - 1] : null, 'Предыдущая'], ['dNext', i >= 0 ? list[i + 1] : null, 'Следующая']]) {
+    const name = x ? showTitle(x.values) : '';
+    $(id).disabled = !x;
+    $(id).hidden = !x;
+    $(id).querySelector('span').textContent = name;
+    $(id).setAttribute('aria-label', name ? `${t(word)}: ${name}` : t(word));
+  }
 
   const scores = scoreFields(c, v).filter((f) => f.key !== 'overall' && v[f.key]);
   const top = new Set(scores.slice().sort((a, b) => v[b.key] - v[a.key]).slice(0, 3).map((f) => f.key));
@@ -680,17 +689,17 @@ function renderDetail() {
         ${readOnly() ? '' : `<div class="d-actions">
           <button type="button" class="primary" data-act="edit">${icon('edit')}${scores.length || v.overall ? t('Редактировать') : t('Оценить')}</button>
           <button type="button" data-act="to-list">${icon('list')}${t('В список')}</button>
-          <button type="button" class="icon-btn pin-btn" data-act="pin" aria-pressed="${lists.isPinned(refOf(c.id, e.id))}" aria-label="${esc(t('В избранное'))}" title="${esc(t('В избранное'))}">${icon('star')}</button>
+          <button type="button" class="pin-btn" data-act="pin" aria-pressed="${lists.isPinned(refOf(c.id, e.id))}" >${icon('star')}${t('В избранное')}</button>
         </div>`}
       </div>
     </div>
-    ${scores.length ? `<section class="d-sec"><h3>${t('Как ощущалось')}</h3><div class="d-bars">${scores.map((f) => `
+    <div class="d-cols"><div>${scores.length ? `<section class="d-sec"><h3>${t('Как ощущалось')}</h3><div class="d-bars">${scores.map((f) => `
       <div class="d-bar${top.has(f.key) ? ' hi' : ''}"><span>${esc(t(f.label).replace(/\s*\(.*\)$/, ''))}</span><i><b data-w="${Number(v[f.key]) * 10}"></b></i><em>${esc(dispScore(v[f.key]))}</em></div>`).join('')}
     </div></section>` : ''}
     ${c.id === 'series' ? '<section class="d-sec" id="dSeasons" hidden></section>' : ''}
-    ${v.notes ? `<section class="d-sec"><h3>${t('Заметки')}</h3><p class="d-notes">${esc(v.notes)}</p></section>` : ''}
-    ${facts ? `<section class="d-sec"><h3>${t('Детали')}</h3><dl class="d-facts">${facts}</dl></section>` : ''}
-    ${c.id === 'books' ? '<section class="d-sec d-quotes" id="dQuotes" hidden></section>' : ''}`;
+    ${facts ? `<section class="d-sec"><h3>${t('Детали')}</h3><dl class="d-facts">${facts}</dl></section>` : ''}</div>
+    <div>${v.notes ? `<section class="d-sec"><h3>${t('Заметки')}</h3><p class="d-notes">${esc(v.notes)}</p></section>` : ''}
+    ${c.id === 'books' ? '<section class="d-sec d-quotes" id="dQuotes" hidden></section>' : ''}</div></div>`;
   applyVars($('dBody'));
   if (c.id === 'books') { watchDetailQuotes(e); renderQuotes(); } else stopQuotes();
   if (swipe) { if (morphing) morphing.then(() => mountSeries(e)); else mountSeries(e); }
@@ -1100,7 +1109,7 @@ function scoreRowHTML(f) {
     const cls = n === v ? 'cur' : n < v ? 'on' : '';
     return `<button type="button" class="${cls}" data-score="${f.key}" data-n="${n}" aria-pressed="${n === v}" aria-label="${esc(label(f))}: ${n}">${n}</button>`;
   }).join('');
-  return `<div class="srow${f.key === 'overall' ? ' overall' : ''}${per() === 2 ? ' five' : ''}"><span class="sl" title="${esc(t(f.label))}">${esc(label(f))}</span><div class="dots" role="group" aria-label="${esc(t(f.label))}">${dots}</div></div>`;
+  return `<div class="srow${f.key === 'overall' ? ' overall' : ''}${per() === 2 ? ' five' : ''}"><span class="sl" title="${esc(t(f.label))}">${esc(label(f))}</span><div class="dots" role="group" aria-label="${esc(t(f.label))}">${dots}</div>${f.key === 'overall' ? '' : `<b class="sv" aria-hidden="true">${v || '—'}</b>`}</div>`;
 }
 
 /** Book type switch and the scores that apply to it. Scores of the other type stay in the draft. */
@@ -1203,8 +1212,12 @@ function openEditor(entry, preset) {
   delete $('delBtn').dataset.armed;
   $('formMsg').textContent = '';
   $('aiMsg').textContent = '';
+  // An existing entry opens on its scores; the book data waits behind one button.
+  $('edTop').classList.toggle('brief', !!entry);
+  $('edSumT').textContent = showTitle(state.draft) || '';
+  $('edSumS').textContent = [creatorOf(state.draft), state.draft.year, state.draft.series].filter(Boolean).join(', ');
   renderEditor();
-  $('editor').showModal();
+  openSheet($('editor'));
   $('editor').querySelector('.ed-body').scrollTop = 0;
   offerDraft();
   checkDup();
@@ -1236,6 +1249,7 @@ async function save(ev) {
   } catch (err) {
     if (!(err instanceof ValidationError)) throw err;
     const keys = Object.keys(err.problems);
+    if (keys.some((k) => $('edTop').querySelector(`[data-fk="${CSS.escape(k)}"]`))) $('edTop').classList.remove('brief');
     for (const k of keys) document.querySelector(`#form [data-fk="${CSS.escape(k)}"]`)?.classList.add('bad');
     document.querySelector(`#form [data-fk="${CSS.escape(keys[0])}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     $('formMsg').textContent = Object.entries(err.problems).map(([k, p]) => `${label(field(c, k))}: ${t(p)}`).join('; ');
@@ -1657,10 +1671,11 @@ function recHeroHTML(c, r, owned) {
 function recCardHTML(r, i, owned) {
   return `<article class="rec-card">
     <button type="button" class="rec-open" data-rec-feature="${i}" aria-label="${esc(t('Подробнее: {t}', { t: recTitle(r) }))}">
-      ${posterHTML({ title: r.title, titleEn: r.original, poster: r.poster }, { ring: false, extra: `<span class="match-badge">${r.match}%</span>${r.series ? `<span class="pser ser-${r.series.finished === true ? 'done' : r.series.finished === false ? 'go' : 'x'}">${esc(recSeriesShort(r.series))}</span>` : ''}` })}
+      ${posterHTML({ title: r.title, titleEn: r.original, poster: r.poster }, { ring: false })}
     </button>
     <span class="ctitle">${esc(recTitle(r))}</span>
-    <span class="cmeta"><span>${esc([r.year, r.creator].filter(Boolean).join(' · '))}</span></span>
+    <span class="cmeta">${esc(r.creator || r.year || '')}</span>
+    <span class="cnote">${esc([t('{n}% совпадение', { n: r.match }), r.series && recSeriesShort(r.series)].filter(Boolean).join(', '))}</span>
     <p class="why-s">${esc(r.why)}</p>
     <div class="rec-actions">${recActions(r, i, owned)}</div>
   </article>`;
@@ -2011,7 +2026,11 @@ async function renderSettings() {
   const user = fb?.currentUser?.();
   const pr = state.profile || {};
   const signedIn = !!user && !readOnly(); // in someone else's archive only device settings
-  $('setBody').innerHTML = `
+  const tabs = [signedIn && ['profile', t('Профиль')], ['scores', t('Оценки и каталоги')], ['look', t('Вид')], ['data', t('Данные')]].filter(Boolean);
+  if (!tabs.some(([id]) => id === state.setTab)) state.setTab = tabs[0][0];
+  const pane = (id) => `<div class="set-pane" role="tabpanel" data-pane="${id}"${id === state.setTab ? '' : ' hidden'}>`;
+  $('setBody').innerHTML = `<div class="set-nav" role="tablist" aria-label="${esc(t('Разделы настроек'))}">${tabs.map(([id, name]) => `<button type="button" role="tab" data-set-tab="${id}" aria-selected="${id === state.setTab}">${esc(name)}</button>`).join('')}</div>
+    ${pane('profile')}
     ${signedIn ? `<section><h3>${t('Профиль')}</h3>
       <div class="fields">
         <label class="fld"><span>${t('Имя')}</span><input id="setName" maxlength="60" value="${esc(pr.name || user.displayName || '')}" autocomplete="nickname"></label>
@@ -2019,22 +2038,29 @@ async function renderSettings() {
       </div>
       <div class="set-row"><span id="profMsg" class="muted small"></span><button type="button" class="sm" data-act="save-profile">${t('Сохранить')}</button></div></section>
     <section><h3>${t('Кто видит архив')} ${info(t('По ссылке: откроет только тот, у кого есть секретная ссылка, после входа через Google. Виден всем: архив есть в разделе «Люди». Гости видят открытые каталоги целиком, вместе с заметками и цитатами. Скрытые каталоги не видны.'))}</h3><div id="shareBox"></div></section>` : ''}
+    ${signedIn ? `<section><h3>${t('Аккаунт')} ${info(t('Настройки синхронизируются между устройствами.'))}</h3>
+      <div class="set-row"><span>${esc(pr.name || user.displayName || '')}<br><span class="muted small">${esc(user.email || '')}</span></span><button type="button" class="sm danger" data-act="sign-out">${t('Выйти')}</button></div></section>` : ''}
+    </div>
+    ${pane('scores')}
     <section><h3>${t('Шкала оценок')} ${info(t('Оценки хранятся в 10-балльной шкале, поэтому переключать можно в любой момент.'))}</h3>${segHTML('scale', String(s.scale), [['5', t('5 баллов')], ['10', t('10 баллов')]])}</section>
     ${signedIn ? `<section><h3>${t('Каталоги')} ${info(t('Выключи то, чем не пользуешься: вкладка исчезнет, записи сохранятся.'))}</h3>
       <div class="chips">${CATALOGS.map((c) => `<button type="button" class="chip" role="switch" data-cat-toggle="${c.id}" aria-checked="${!state.hidden.includes(c.id)}">${esc(cTitle(c))}</button>`).join('')}</div>
       <p class="err small" id="catMsg"></p></section>` : ''}
+    </div>
+    ${pane('look')}
     <section><h3>${t('Язык интерфейса')} ${info(t('Жанры и объяснения в подборках пишутся на языке интерфейса.'))}</h3>${segHTML('lang', s.lang, [['ru', 'Русский'], ['en', 'English']])}</section>
     <section><h3>${t('Названия на карточках')} ${info(t('Если английского названия нет, покажется русское. В карточке записи видны оба.'))}</h3>${segHTML('titles', s.titles, [['ru', t('Русские')], ['en', t('Английские')]])}</section>
     <section><h3>${t('Тема')}</h3>${segHTML('theme', s.theme, [['auto', t('Как в системе')], ['dark', t('Тёмная')], ['light', t('Светлая')]])}</section>
-    ${signedIn ? `<section><h3>${t('Резервная копия')} ${info(t('Один файл со всеми каталогами, оценками, заметками и цитатами. Восстановление ничего не удаляет.'))}</h3><div id="bkBox">${backupBoxHTML()}</div></section>` : ''}
-    <section><h3>${t('Постеры на устройстве')}</h3>
-      <div class="set-row"><span id="cacheInfo" class="muted">…</span><button type="button" class="sm" data-act="clear-cache">${t('Очистить')}</button></div></section>
     <section><h3>${t('Горячие клавиши')}</h3>
       <dl class="keys"><div><dt><kbd>/</kbd></dt><dd>${t('поиск')}</dd></div><div><dt><kbd>N</kbd></dt><dd>${t('новая запись')}</dd></div>
       <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>${t('листать карточки')}</dd></div><div><dt><kbd>E</kbd></dt><dd>${t('редактировать')}</dd></div>
       <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>${t('каталоги')}</dd></div><div><dt><kbd>⌘</kbd> <kbd>S</kbd></dt><dd>${t('сохранить')}</dd></div></dl></section>
-    ${signedIn ? `<section><h3>${t('Аккаунт')} ${info(t('Настройки синхронизируются между устройствами.'))}</h3>
-      <div class="set-row"><span>${esc(pr.name || user.displayName || '')}<br><span class="muted small">${esc(user.email || '')}</span></span><button type="button" class="sm danger" data-act="sign-out">${t('Выйти')}</button></div></section>` : ''}`;
+    </div>
+    ${pane('data')}
+    ${signedIn ? `<section><h3>${t('Резервная копия')} ${info(t('Один файл со всеми каталогами, оценками, заметками и цитатами. Восстановление ничего не удаляет.'))}</h3><div id="bkBox">${backupBoxHTML()}</div></section>` : ''}
+    <section><h3>${t('Постеры на устройстве')}</h3>
+      <div class="set-row"><span id="cacheInfo" class="muted">…</span><button type="button" class="sm" data-act="clear-cache">${t('Очистить')}</button></div></section>
+    </div>`;
   renderShare();
   $('cacheInfo').textContent = await cacheInfo();
 }
@@ -2077,6 +2103,7 @@ function applySettings() {
   configurePosters({ lang: state.settings.lang });
   applyStatic();
   applyTheme();
+  if (!$('app').hidden) renderBackupBar();
   if (!$('app').hidden && state.cat) { if (state.page) openPage(state.page, state.listId); else selectCat(state.cat); if ($('detail').open) renderDetail(); }
 }
 
@@ -2823,7 +2850,9 @@ function flashCard(catId, id) {
   setTimeout(() => el.classList.remove('flash'), 1600);
 }
 $('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) openTab(b.dataset.cat); });
-for (const b of document.querySelectorAll('.seg [data-view]')) b.addEventListener('click', () => setView(b.dataset.view));
+$('recsNav').addEventListener('click', () => { scrollTo({ top: 0 }); selectCat(state.cat, 'recs'); });
+$('recCats').addEventListener('click', (e) => { const b = e.target.closest('[data-rec-cat]'); if (b) { selectCat(b.dataset.recCat, 'recs'); $('recCats').querySelector('[aria-pressed=true]')?.focus(); } });
+$('stats').addEventListener('click', (e) => { if (e.target.closest('[data-year-page]')) openPage('year'); });
 $('meBtn').addEventListener('click', () => { if (state.page && state.page !== 'people') selectCat(state.cat); else openPage('year'); });
 $('meSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-page]'); if (b) openPage(b.dataset.page); });
 $('nowRow').addEventListener('click', async (e) => {
@@ -2893,6 +2922,8 @@ document.addEventListener('click', (e) => { if (!e.composedPath().some((x) => x.
 $('q').addEventListener('input', renderArchive);
 $('sort').addEventListener('input', renderArchive);
 $('addBtn').addEventListener('click', () => openEditor(null));
+$('edMore').addEventListener('click', () => { $('edTop').classList.remove('brief'); $('f_title').focus(); });
+$('aiBtn').addEventListener('click', () => $('edTop').classList.remove('brief'));
 $('empty').addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'add') openEditor(null);
@@ -3039,10 +3070,9 @@ $('impReview').addEventListener('change', (e) => {
   imp.mapping[Number(i)] = key;
   recomputeImport();
 });
-$('groupSeg').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-group]');
-  if (!b) return;
-  state.settings.groupSeries = b.dataset.group === 'on';
+$('groupSeg').addEventListener('click', () => {
+  if (state.select) setSelecting(false); // selecting always lists books one by one
+  state.settings.groupSeries = !state.settings.groupSeries;
   syncSettings();
   renderArchive();
 });
@@ -3081,10 +3111,17 @@ function openSettings() {
   Object.assign(bk, { file: null, msg: '' });
   share.rotate = false;
   renderSettings();
-  $('settings').showModal();
+  openSheet($('settings'));
   if (!readOnly() && fb?.currentUser?.()) loadShare();
 }
 $('settingsBtn').addEventListener('click', openSettings);
+$('setBody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-set-tab]');
+  if (!b) return;
+  state.setTab = b.dataset.setTab;
+  for (const x of $('setBody').querySelectorAll('[data-set-tab]')) x.setAttribute('aria-selected', String(x === b));
+  for (const x of $('setBody').querySelectorAll('[data-pane]')) x.hidden = x.dataset.pane !== state.setTab;
+});
 $('peopleBtn').addEventListener('click', () => {
   if (readOnly()) { location.hash = 'people'; return; } // hashchange reloads into the own app
   if (state.page === 'people') selectCat(state.cat); else openPage('people');
@@ -3217,7 +3254,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 setLang(state.settings.lang);
 applyTheme();
 me = createMe({
-  $, esc, icon, info, state, fmt1, dispScore, posterHTML, showTitle, creatorOf, cTitle, applyVars, todayISO, toast, visibleCats, ratingsFor, label, hue, download, openFrom, saveGoal, lists: () => lists,
+  $, esc, icon, info, state, fmt1, dispScore, posterHTML, showTitle, creatorOf, cTitle, applyVars, todayISO, toast, visibleCats, ratingsFor, label, underCover, hue, download, openFrom, saveGoal, lists: () => lists,
   fb: () => fb, posterURL: (v) => displayURL(posterOf(v)),
 });
 lists = createLists({

@@ -697,5 +697,17 @@ Object.assign(EN, {
   'Итоги, вкус, списки и цитаты': 'Year, taste, lists and quotes',
   'Убрать фильтр': 'Remove filter',
   'Фильтры сброшены': 'Filters cleared',
+  'Мой год': 'My year',
+  'Каталог подборки': 'Catalog to pick from',
+  'Выбрать': 'Select',
+  'Привести в порядок': 'Tidy up',
+  'Таблица CSV': 'CSV table',
+  'Изменить данные': 'Edit details',
+  'Поставить оценку': 'Rate it',
+  'Оценки и каталоги': 'Scores and catalogs',
+  'Вид': 'Appearance',
+  'Данные': 'Data',
+  'Разделы настроек': 'Settings sections',
+  'Поделиться картинкой': 'Share as image',
 });
 export const hasEN = (k) => Object.prototype.hasOwnProperty.call(EN, k);
