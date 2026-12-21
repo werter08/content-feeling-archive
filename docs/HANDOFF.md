@@ -6,7 +6,7 @@ The app is live and complete. A redesign is starting; see [DESIGN_BRIEF.md](DESI
 | Step | State |
 |---|---|
 | 1. Archive screen in several directions | done: A. Полка (bookshelf), B. Кинозал (cinema at night), C. Карточки (collector's cards) |
-| 2. Owner picks a direction | leaning to cards, but calmer: D. neutral cards (web only), waiting for the owner's OK |
+| 2. Owner picks a direction | done: keep the current look (Unbounded + Onest, dark purple, one accent per catalog) and fix its usability. Canvas page "3. Current design, improved" |
 | 3. All screens in that direction | |
 | 4. Code rewritten to match | |
 
@@ -14,7 +14,14 @@ The app is live and complete. A redesign is starting; see [DESIGN_BRIEF.md](DESI
 
 The owner chose a fresh start: no existing design system. The picked version becomes the design system for all screens.
 
-Version D uses the "Warm Concrete" palette from [media.io](https://www.media.io/color-palette/neutral-color-palette.html): `#F4F4F2 #D6D6D2 #B0B0AA #7C7C74 #3D3D38`, plus `#55554E` for small text (the palette's mid-grey is too faint for it). Font: Geologica.
+Usability rules for the improved design:
+- Nothing sits on top of a cover. Score, status and series go under it.
+- Status is shown only when it isn't "finished".
+- One score per card; the category average lives in the detail view.
+- Navigation and tools have text labels, not icons alone.
+- In the editor the overall score comes first; book data is behind one button.
+
+Not chosen, kept for reference: version D uses the "Warm Concrete" palette from [media.io](https://www.media.io/color-palette/neutral-color-palette.html): `#F4F4F2 #D6D6D2 #B0B0AA #7C7C74 #3D3D38`, plus `#55554E` for small text (the palette's mid-grey is too faint for it). Font: Geologica.
 
 Update this table when a step is done, and link the chosen design here.
 
