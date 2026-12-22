@@ -44,4 +44,4 @@ npm run serve         # http://localhost:5000
 - `firestore.rules` is the whole security boundary. Any change there needs a test in `tests/rules.test.js`.
 
 ## Deploying to the live site
-Only people the owner has added to the Firebase project can deploy. A deploy updates both addresses: https://feltarchive.web.app (main) and https://content-archive-45fd8.web.app (old).
+Only people the owner has added to the Firebase project can deploy. The only address is https://feltarchive.web.app; `authDomain` in `firebase-config.js` is the same, so sign-in runs there too.

@@ -818,8 +818,8 @@ test('donation links: only real Stripe and PayPal pages', async () => {
 });
 
 test('the page itself is never kept by the browser cache, so a new version shows at once', () => {
-  const [hosting, old] = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8')).hosting;
-  assert.deepEqual({ ...old, site: '' }, { ...hosting, site: '' }); // the old address serves the same site with the same rules
+  const { hosting } = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
+  assert.equal(hosting.site, 'feltarchive');
   const root = hosting.headers.find((h) => h.source === '/');
   assert.equal(root?.headers.find((h) => h.key === 'Cache-Control')?.value, 'no-cache');
   assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /fetch\(request\.url, \{ cache: 'no-cache'/);
