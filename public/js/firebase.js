@@ -377,6 +377,9 @@ export async function importBooks(cat, items) {
   }
 }
 
+/** One catalog straight from the server, without quotes. */
+export const listEntries = async (cat) => (await fsM.getDocsFromServer(entriesCol(cat))).docs.map(toEntry);
+
 /** Everything for a backup, straight from the server: a partial offline copy must not look like a full one. */
 export async function readAll(catIds) {
   const out = {};

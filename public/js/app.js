@@ -2729,6 +2729,37 @@ async function startPublic(hh, user) {
   navReady = true;
 }
 
+// The tour for signed-out visitors, loaded only when they need it.
+const WELCOME = './welcome.js';
+let tour = null;
+async function startTour() {
+  const { createWelcome } = await import(WELCOME);
+  tour ||= createWelcome({ $, esc, icon, t, applyVars, posterHTML, showTitle, cTitle, label, signIn: () => fb.signIn() });
+  return tour;
+}
+/** Titles rated in the tour go into the archive after sign-in, except those already there. */
+async function saveTour() {
+  if (!localStorage.getItem('welcome')) return;
+  const uid = fb.currentUser()?.uid;
+  const { takePending } = await import(WELCOME);
+  const list = takePending();
+  if (!list.length) return;
+  const made = [];
+  try {
+    const cat = list[0].cat;
+    if (!hiddenCats().includes(cat)) selectCat(cat, 'archive');
+    const have = await fb.listEntries(cat);
+    const names = new Set(have.flatMap((e) => [normTitle(e.values.title), normTitle(e.values.titleEn)]).filter(Boolean));
+    for (const { values } of list) {
+      if (fb.currentUser()?.uid !== uid) return;
+      if (names.has(normTitle(values.title)) || names.has(normTitle(values.titleEn))) continue;
+      made.push([cat, await fb.createEntry(cat, normalize(getCatalog(cat), values))]);
+    }
+    if (made.length) toast(t('Сохранено в архив: {n}', { n: made.length }), () => Promise.all(made.map(([c, id]) => fb.deleteEntry(c, id))).catch((e) => toast(e.message)));
+    else toast(t('Это уже есть в твоём архиве'));
+  } catch (err) { toast(t('Не удалось сохранить: {e}', { e: err.message })); }
+}
+
 function onUser(user) {
   navReady = false;
   const kept = warm && user && user.uid === warm.uid ? warm.entries : null;
@@ -2747,7 +2778,8 @@ function onUser(user) {
   $('app').hidden = !user;
   $('tabs').hidden = !user;
   $('account').hidden = !user;
-  if (!user) { delete document.body.dataset.cat; return; }
+  tour?.hide();
+  if (!user) { delete document.body.dataset.cat; startTour().then((w) => { if (!$('signin').hidden) w.wall(); }).catch((e) => console.warn('tour', e)); return; }
   $('who').textContent = user.displayName || user.email || '';
   // Profile: name, username, public flag and settings synced across devices.
   let first = true;
@@ -2777,6 +2809,7 @@ function onUser(user) {
   if (!kept) { if (h.c) selectCat(h.c, 'archive'); else openDefault(); } // a fresh start is always the archive
   if (h.page) openPage(h.page, h.listId);
   navReady = true;
+  saveTour();
   state.blocks = null;
   setTimeout(remindDraft, 1500);
   if (tap?.isConnected) tap.click();
@@ -3321,6 +3354,7 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('cancel'
 
 $('pubMine').addEventListener('click', (e) => { e.preventDefault(); location.hash = ''; location.reload(); });
 $('boot').addEventListener('click', (e) => { if (e.target.closest('[data-boot=signin]')) fb.signIn().catch((err) => { if (err.code !== 'auth/popup-closed-by-user') toast(err.message); }); });
+$('tryBtn').addEventListener('click', () => startTour().then((w) => w.open()).catch((err) => { $('signinMsg').textContent = err.message; }));
 $('signInBtn').addEventListener('click', async () => {
   $('signinMsg').textContent = '';
   try { await fb.signIn(); } catch (err) { if (err.code !== 'auth/popup-closed-by-user') $('signinMsg').textContent = err.message; }

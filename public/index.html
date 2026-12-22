@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Set by scripts/stamp.mjs on deploy: a new value makes sw.js fetch the site again. -->
-<meta name="build" content="ab60c8205b28">
+<meta name="build" content="bbe4ba136950">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Архив впечатлений</title>
 <meta name="description" content="Личный архив фильмов, книг, сериалов и игр: оценки по категориям, заметки, постеры и подборки от ИИ.">
@@ -115,10 +115,23 @@
       <div class="sign-copy">
         <h1>Всё, что посмотрел, прочитал и прошёл. И как это ощущалось.</h1>
         <p class="lead">Фильмы, книги, сериалы и игры с оценками по категориям, постерами и подборками от ИИ, который знает твой вкус.</p>
-        <button type="button" class="primary big-btn" id="signInBtn">Войти через Google</button>
+        <div class="sign-acts">
+          <button type="button" class="primary big-btn" id="tryBtn">Попробовать</button>
+          <button type="button" class="big-btn" id="signInBtn">Войти через Google</button>
+        </div>
         <p id="signinMsg" class="err" role="alert"></p>
       </div>
       <div class="wall" id="wall" aria-hidden="true"></div>
+    </section>
+
+    <section id="welcome" class="welcome" hidden>
+      <div class="w-body" id="wBody"></div>
+      <p id="wMsg" class="err" role="alert"></p>
+      <div class="w-foot">
+        <button type="button" class="ghost" id="wBack">Назад</button>
+        <span class="w-dots" id="wDots" aria-hidden="true"></span>
+        <button type="button" class="primary big-btn" id="wNext">Дальше</button>
+      </div>
     </section>
 
     <p id="boot" class="muted boot">Загрузка…</p>

@@ -209,7 +209,7 @@ test('every interface string has an English translation', async () => {
   globalThis.document ??= { documentElement: {} };
   const { hasEN } = await import('../public/js/i18n.js');
   const missing = [];
-  const app = ['app', 'me', 'lists', 'people', 'backup'].map((f) => readFileSync(new URL(`../public/js/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  const app = ['app', 'me', 'lists', 'people', 'backup', 'welcome'].map((f) => readFileSync(new URL(`../public/js/${f}.js`, import.meta.url), 'utf8')).join('\n');
   for (const m of app.matchAll(/new Error\('([^']*[А-Яа-я][^']*)'/g)) if (!hasEN(m[1])) missing.push(m[1]);
   for (const m of app.matchAll(/\? '([^']*[А-Яа-я][^']*)' : '([^']*[А-Яа-я][^']*)'/g)) for (const k of m.slice(1)) if (!hasEN(k)) missing.push(k);
   for (const m of app.matchAll(/\bt\('((?:[^'\\]|\\.)*)'/g)) if (!hasEN(m[1])) missing.push(m[1]);
@@ -881,4 +881,37 @@ test('WebKit is recognised, Chrome is not', async () => {
   assert.equal(isWebKit(`${base}CriOS/140.0 Mobile/15E148 Safari/604.1`), true); // Chrome on iPhone
   assert.equal(isWebKit(`${base}Chrome/140.0.0.0 Safari/537.36`), false);
   assert.equal(isWebKit('Mozilla/5.0 (X; rv:140.0) Gecko/20100101 Firefox/140.0'), false);
+});
+
+test('tour before sign-in: valid entries, a pick from liked genres, choices kept for one sign-in only', async () => {
+  const { hasEN } = await import('../public/js/i18n.js');
+  const w = await import('../public/js/welcome.js');
+  const { WORKS } = await import('../public/js/works.js');
+  for (const q of ['Что из этого ты смотрел?', 'Что из этого ты читал?', 'Во что из этого ты играл?']) assert.ok(hasEN(q), q);
+  for (const c of CATALOGS) {
+    const keys = w.worksOf(c.id);
+    assert.ok(keys.length >= 10, c.id);
+    const list = w.toEntries(c.id, { [keys[0]]: { overall: 9, emotions: 10 }, [keys[1]]: {} });
+    assert.equal(list.length, 1, 'unrated titles are not saved');
+    assert.equal(Number(list[0].values.overall), 9);
+    assert.equal(list[0].values.status, c.fields.find((f) => f.key === 'status').options[0]);
+  }
+  const liked = w.suggest('films', { inter: { overall: 10 } });
+  assert.equal(liked.from, 'inter');
+  assert.equal(WORKS[liked.key][0], 'films');
+  assert.ok(WORKS[liked.key][4].includes(liked.genre));
+  const hated = w.suggest('films', { inter: { overall: 1 } });
+  assert.equal(hated.from, '');
+  assert.doesNotMatch(WORKS[hated.key][4], /фантастика|драма/);
+  assert.equal(w.topTaste('films', { inter: { overall: 8, plot: 6, emotions: 9 } }), 'emotions');
+  assert.equal(w.topTaste('films', { inter: { overall: 8 } }), '');
+  const mem = {}, had = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } } });
+  const list = w.toEntries('films', { inter: { overall: 9 } });
+  w.keepPending(list);
+  assert.deepEqual(w.takePending(), JSON.parse(JSON.stringify(list)));
+  assert.deepEqual(w.takePending(), [], 'used once');
+  w.keepPending(list);
+  assert.deepEqual(w.takePending(Date.now() + 2 * 3600e3), [], 'too old');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: had });
 });
