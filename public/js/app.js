@@ -3372,6 +3372,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('poster cache off:', err));
 }
 setLang(state.settings.lang);
+configurePosters({ lang: getLang() }); // before the saved copy is drawn, or an English page starts with Russian covers
 applyTheme();
 me = createMe({
   $, esc, icon, info, state, fmt1, dispScore, posterHTML, showTitle, creatorOf, cTitle, applyVars, todayISO, toast, visibleCats, ratingsFor, label, underCover, hue, download, openFrom, saveGoal, lists: () => lists,
