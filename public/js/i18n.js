@@ -1,10 +1,13 @@
 // Interface language. Russian strings are the keys; English is looked up,
 // and a missing translation falls back to the Russian text.
 // Stored data (titles, statuses, CSV headers) always stays in Russian; only display changes.
+/** The first of our languages on the device's own list; English for everyone else. */
+export const deviceLang = (list = globalThis.navigator?.languages || [globalThis.navigator?.language]) =>
+  list.map((l) => String(l || '').slice(0, 2).toLowerCase()).find((l) => l === 'ru' || l === 'en') || 'en';
 let lang = 'ru';
 export const getLang = () => lang;
 export function setLang(l) {
-  lang = l === 'en' ? 'en' : 'ru';
+  lang = l === 'ru' || l === 'en' ? l : deviceLang();
   document.documentElement.lang = lang;
 }
 
@@ -194,6 +197,7 @@ const EN = {
   'Не удалось подключиться к Firebase: {e}': 'Could not connect to Firebase: {e}',
 
   // settings
+  'Помоги сделать приложение лучше': 'Help make this app better',
   'Язык интерфейса': 'Interface language',
   'Названия на карточках': 'Titles on cards',
   'Русские': 'Russian',

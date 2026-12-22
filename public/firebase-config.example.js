@@ -20,3 +20,7 @@ export const aiModel = 'gemini-3.5-flash-lite';
 // Optional: free OMDb key (https://www.omdbapi.com/apikey.aspx) to show IMDb ratings.
 // It is visible to visitors like the rest of this file; '' = show only the IMDb link.
 export const omdbKey = '';
+
+// Optional: donation links, shown in Settings. '' = hidden.
+// Stripe: Dashboard -> Payment Links (https://buy.stripe.com/...). PayPal: https://paypal.me/<name>.
+export const donate = { stripe: '', paypal: '' };

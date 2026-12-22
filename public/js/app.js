@@ -15,6 +15,7 @@ import { bestMatch, exactTitle, wikiQueue, autoPoster, configurePosters, display
 import { findWork, getCycle, ownSeriesName, workCovers, queue as fantlabQueue } from './fantlab.js';
 import { RATING_TTL, findRatings, ratingKey } from './ratings.js';
 import { SERIAL, seriesSystem, SERIES_TTL, findBook, parseSeries, parseSeriesField, seriesKey, seriesPrompt, draftSeries, matchSeries, seriesField } from './series.js';
+import { donateLinks } from './donate.js';
 import { openSheet } from './sheet.js';
 import { applyStatic, captureStatic, getLang, locale, plural, setLang, t } from './i18n.js';
 import { ERAS, MOODS, PLANNED, SERIES_FILTERS, fitsSeriesFilter, seriesIds, buildRecPrompt, parseRecs, recSystem, recToValues, tasteEntries } from './recs.js';
@@ -55,19 +56,21 @@ const state = {
   mood: store.get('mood', 'similar'),
   recs: {}, // catalog id -> { items, mood, at }
   recsLoading: false,
-  settings: { lang: 'ru', titles: 'ru', theme: 'auto', scale: 10, ...store.get('settings', {}) },
+  settings: { lang: 'auto', titles: '', theme: 'auto', scale: 10, ...store.get('settings', {}) },
   hidden: store.get('hidden', []), // catalogs switched off in settings
   profile: null,
   pub: null, // { uid, base, profile, card } when viewing someone else's archive
   recFilter: {}, // catalog id -> { seeds: [ids], era, wish }
 };
 /** Title in the language chosen in settings, falling back to the other one. */
-const showTitle = (v) => (state.settings.titles === 'en' && v.titleEn ? v.titleEn : v.title) || '';
+const showTitle = (v) => (titlesLang() === 'en' && v.titleEn ? v.titleEn : v.title) || '';
 const otherTitle = (v) => {
   const main = showTitle(v);
   const alt = main === v.title ? v.titleEn : v.title;
   return alt && alt.toLowerCase() !== main.toLowerCase() ? alt : '';
 };
+/** Titles follow the interface language until chosen separately. */
+function titlesLang() { return state.settings.titles || getLang(); }
 const cat = () => getCatalog(state.cat);
 const readOnly = () => !!state.pub;
 const hiddenCats = () => (state.pub ? state.pub.profile.hidden || [] : state.hidden);
@@ -990,7 +993,7 @@ async function mountSeries(e) {
     const action = b.own ? `<button type="button" class="sm" data-sw-open="${esc(b.own.id)}">${t('Открыть')}</button>`
       : readOnly() ? '' : `<button type="button" class="sm" data-sw-add="${i}">${icon('bookmark')}${t('В планы')}</button>`;
     $('swCap').innerHTML = `<span class="muted">${esc(t(W.nth, { n: b.n, m: total }))}${b.year ? ` · ${b.year}` : ''}</span>
-      <b>${esc(b.own ? showTitle(b.own.values) : (state.settings.titles === 'en' && b.original) || b.title)}</b>${action}`;
+      <b>${esc(b.own ? showTitle(b.own.values) : (titlesLang() === 'en' && b.original) || b.title)}</b>${action}`;
     $('swCap').classList.toggle('other', true);
   };
   // Slide width can be 0 while the dialog is still opening: never derive a position from that.
@@ -2044,6 +2047,11 @@ function syncCard() {
   }, 1500);
 }
 
+function supportHTML() {
+  const links = donateLinks(fb?.donate);
+  return links.length ? `<section class="support">${icon('heart')}<b>${t('Помоги сделать приложение лучше')}</b><span>${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join('')}</span></section>` : '';
+}
+
 async function renderSettings() {
   const s = state.settings;
   const user = fb?.currentUser?.();
@@ -2072,8 +2080,8 @@ async function renderSettings() {
       <p class="err small" id="catMsg"></p></section>` : ''}
     </div>
     ${pane('look')}
-    <section><h3>${t('Язык интерфейса')} ${info(t('Жанры и объяснения в подборках пишутся на языке интерфейса.'))}</h3>${segHTML('lang', s.lang, [['ru', 'Русский'], ['en', 'English']])}</section>
-    <section><h3>${t('Названия на карточках')} ${info(t('Если английского названия нет, покажется русское. В карточке записи видны оба.'))}</h3>${segHTML('titles', s.titles, [['ru', t('Русские')], ['en', t('Английские')]])}</section>
+    <section><h3>${t('Язык интерфейса')} ${info(t('Жанры и объяснения в подборках пишутся на языке интерфейса.'))}</h3>${segHTML('lang', s.lang, [['auto', t('Как в системе')], ['ru', 'Русский'], ['en', 'English']])}</section>
+    <section><h3>${t('Названия на карточках')} ${info(t('Если английского названия нет, покажется русское. В карточке записи видны оба.'))}</h3>${segHTML('titles', titlesLang(), [['ru', t('Русские')], ['en', t('Английские')]])}</section>
     <section><h3>${t('Тема')}</h3>${segHTML('theme', s.theme, [['auto', t('Как в системе')], ['dark', t('Тёмная')], ['light', t('Светлая')]])}</section>
     <section><h3>${t('Горячие клавиши')}</h3>
       <dl class="keys"><div><dt><kbd>/</kbd></dt><dd>${t('поиск')}</dd></div><div><dt><kbd>N</kbd></dt><dd>${t('новая запись')}</dd></div>
@@ -2084,7 +2092,7 @@ async function renderSettings() {
     ${signedIn ? `<section><h3>${t('Резервная копия')} ${info(t('Один файл со всеми каталогами, оценками, заметками и цитатами. Восстановление ничего не удаляет.'))}</h3><div id="bkBox">${backupBoxHTML()}</div></section>` : ''}
     <section><h3>${t('Постеры на устройстве')}</h3>
       <div class="set-row"><span id="cacheInfo" class="muted">…</span><button type="button" class="sm" data-act="clear-cache">${t('Очистить')}</button></div></section>
-    </div>`;
+    </div>${supportHTML()}`;
   renderShare();
   $('cacheInfo').textContent = await cacheInfo();
 }
@@ -2125,7 +2133,7 @@ function syncSettings() {
 function applySettings() {
   followPrime();
   setLang(state.settings.lang);
-  configurePosters({ lang: state.settings.lang });
+  configurePosters({ lang: getLang() });
   applyStatic();
   applyTheme();
   if (!$('app').hidden) renderBackupBar();
@@ -3349,7 +3357,7 @@ renderWall();
 try { showSnap(); } catch (e) { console.warn('snapshot', e); warm = null; }
 try {
   fb = await import('./firebase.js');
-  configurePosters({ lang: state.settings.lang, omdbKey: fb.omdbKey });
+  configurePosters({ lang: getLang(), omdbKey: fb.omdbKey });
   fb.onUser(onUser);
 } catch (err) {
   console.error(err);

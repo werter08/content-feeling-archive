@@ -798,3 +798,21 @@ test('made-up people: every entry is valid, counts and prime match, names cannot
     assert.equal(Math.max(...Object.values(card.counts)), card.counts[card.prime], `${card.name}: prime is the fullest`);
   }
 });
+
+test('language follows the device: Russian or English, whichever comes first, else English', async () => {
+  const { deviceLang, getLang, setLang } = await import('../public/js/i18n.js');
+  assert.equal(deviceLang(['ru-RU', 'en']), 'ru');
+  assert.equal(deviceLang(['en-US', 'ru']), 'en');
+  assert.equal(deviceLang(['tk', 'ru-RU', 'en']), 'ru');
+  assert.equal(deviceLang(['de-DE']), 'en');
+  const doc = globalThis.document; globalThis.document = { documentElement: {} };
+  try { setLang('en'); assert.equal(getLang(), 'en'); setLang('ru'); assert.equal(getLang(), 'ru'); } finally { globalThis.document = doc; }
+});
+
+test('donation links: only real Stripe and PayPal pages', async () => {
+  const { donateLinks } = await import('../public/js/donate.js');
+  assert.deepEqual(donateLinks({ stripe: '', paypal: '' }), []);
+  assert.deepEqual(donateLinks(undefined), []);
+  assert.deepEqual(donateLinks({ stripe: 'https://buy.stripe.com/abc', paypal: 'https://paypal.me/someone' }).map((l) => l.name), ['Stripe', 'PayPal']);
+  for (const stripe of ['http://buy.stripe.com/a', 'https://buy.stripe.com.evil.io/a', 'https://buy.stripe.com/test_a', 'javascript:alert(1)', 'https://u@buy.stripe.com/a']) assert.deepEqual(donateLinks({ stripe }), [], stripe);
+});

@@ -22,6 +22,7 @@ const isMoc = (uid) => String(uid || '').startsWith('moc-');
 const mocLikes = () => { try { return JSON.parse(localStorage.getItem('mocLikes')) || []; } catch { return []; } };
 const mocLiked = (card) => { const liked = mocLikes().includes(card.uid); return { ...card, liked, likes: liked ? 1 : 0 }; };
 // Optional free OMDb key for IMDb ratings (omdbapi.com). Public by nature, like the web config.
+export const donate = cfg.donate || {};
 export const omdbKey = typeof cfg.omdbKey === 'string' ? cfg.omdbKey : '';
 
 const app = initializeApp(firebaseConfig);
