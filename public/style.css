@@ -1318,3 +1318,5 @@ button:not([class]),button.primary,button.ghost,button.danger,button.sm,.btn,.sm
 .ed-body section.support{display:flex}
 /* logo mark */
 .logo .mark{width:28px;height:28px;flex:none;align-self:center;margin-right:2px}
+/* translate button under someone's notes */
+.tr-btn{margin-top:12px;min-height:40px;padding:0 14px;font-size:14px}

@@ -147,13 +147,45 @@ const PEOPLE = [
   ] },
 ];
 
+const MAKER_EN = {
+  'Кристофер Нолан': 'Christopher Nolan',
+  'Пон Джун-хо': 'Bong Joon Ho',
+  'Дэмьен Шазелл': 'Damien Chazelle',
+  'Уэс Андерсон': 'Wes Anderson',
+  'Дени Вильнёв': 'Denis Villeneuve',
+  'Квентин Тарантино': 'Quentin Tarantino',
+  'Хаяо Миядзаки': 'Hayao Miyazaki',
+  'Тодд Филлипс': 'Todd Phillips',
+  'Джордж Миллер': 'George Miller',
+  'Винс Гиллиган': 'Vince Gilligan',
+  'Баран бо Одар': 'Baran bo Odar',
+  'Крэйг Мейзин': 'Craig Mazin',
+  'Джесси Армстронг': 'Jesse Armstrong',
+  'Грег Дэниелс': 'Greg Daniels',
+  'Кристиан Линке': 'Christian Linke',
+  'Братья Даффер': 'The Duffer Brothers',
+  'Марк Гэтисс, Стивен Моффат': 'Mark Gatiss, Steven Moffat',
+  'Дэвид Бениофф, Д. Б. Уайсс': 'David Benioff, D. B. Weiss',
+  'Фиби Уоллер-Бридж': 'Phoebe Waller-Bridge',
+  'Дэн Эриксон': 'Dan Erickson',
+  'Михаил Булгаков': 'Mikhail Bulgakov',
+  'Фёдор Достоевский': 'Fyodor Dostoevsky',
+  'Джоан Роулинг': 'J. K. Rowling',
+  'Дж. Р. Р. Толкин': 'J. R. R. Tolkien',
+  'Энди Вейер': 'Andy Weir',
+  'Аркадий и Борис Стругацкие': 'Arkady and Boris Strugatsky',
+  'Дэниел Киз': 'Daniel Keyes',
+  'Патрик Ротфусс': 'Patrick Rothfuss',
+  'Джейн Остин': 'Jane Austen',
+  'Фрэнк Герберт': 'Frank Herbert',
+};
 const MAKER = { films: 'director', series: 'creator', games: 'developer', books: 'author' };
 const EXTRA = { films: 'series', series: 'seasonsTotal', games: 'platform', books: 'series' };
 const clamp = (n) => Math.max(1, Math.min(10, n));
 
 function valuesOf(p, [key, overall, notes, date, status, exact]) {
   const [cat, title, titleEn, year, genre, maker, extra, poster, posterEn] = WORKS[key];
-  const v = { title, titleEn, genre, status, [MAKER[cat]]: maker, poster, posterEn };
+  const v = { title, titleEn, genre, status, [MAKER[cat]]: maker, makerEn: MAKER_EN[maker] || '', poster, posterEn };
   if (year) v.year = year;
   if (extra) v[EXTRA[cat]] = extra;
   if (date) v.date = date;

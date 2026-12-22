@@ -50,6 +50,7 @@ export const CATALOGS = [
       ai(f('titleEn', 'Английское название', 'English', T, 'basic')),
       ai(f('director', 'Режиссёр', '', T, 'basic')),
       f('series', 'Франшиза / №', 'Франшиза', T, 'basic'),
+      f('makerEn', 'Имя автора EN', '', T, 'poster'),
     ],
   },
   {
@@ -91,6 +92,7 @@ export const CATALOGS = [
       f('impact', 'Повлияла на меня', '', S, 'scores', { only: 'nonfiction' }),
       f('page', 'Сейчас на странице', 'Страница', N, 'meta', { when: 'active' }),
       f('pages', 'Страниц всего', '', N, 'meta', { when: 'active' }),
+      f('makerEn', 'Имя автора EN', '', T, 'poster'),
     ],
   },
   {
@@ -125,6 +127,7 @@ export const CATALOGS = [
       ai(f('creator', 'Создатель', '', T, 'basic')),
       f('season', 'Сейчас на сезоне', 'Сезон', N, 'meta', { when: 'active' }),
       f('episode', 'Сейчас на серии', 'Эпизод', N, 'meta', { when: 'active' }),
+      f('makerEn', 'Имя автора EN', '', T, 'poster'),
     ],
   },
   {
@@ -157,6 +160,7 @@ export const CATALOGS = [
       f('posterEn', 'Постер EN (ссылка)', 'Постер EN', URL_T, 'poster'),
       ai(f('titleEn', 'Английское название', 'English', T, 'basic')),
       f('series', 'Франшиза / №', 'Франшиза', T, 'basic'),
+      f('makerEn', 'Имя автора EN', '', T, 'poster'),
     ],
   },
 ];

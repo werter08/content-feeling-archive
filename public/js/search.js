@@ -1,7 +1,7 @@
 // Archive search: exact text first; when that finds nothing, a wrong keyboard
 // layout ("l.yf" -> "дюна") and small typos ("голодныи егры") are forgiven.
-const FIELDS = ['title', 'titleEn', 'genre', 'author', 'developer', 'director', 'creator', 'notes', 'series', 'platform'];
-const FUZZY = ['title', 'titleEn', 'author', 'developer', 'director', 'creator', 'series'];
+const FIELDS = ['title', 'titleEn', 'makerEn', 'genre', 'author', 'developer', 'director', 'creator', 'notes', 'series', 'platform'];
+const FUZZY = ['title', 'titleEn', 'makerEn', 'author', 'developer', 'director', 'creator', 'series'];
 const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е');
 const EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", RU = 'йцукенгшщзхъфывапролджэячсмитьбюё';
 const swapLayout = (s) => [...s].map((c) => { const e = EN.indexOf(c), r = RU.indexOf(c); return e >= 0 ? RU[e] : r >= 0 ? EN[r] : c; }).join('');

@@ -1,5 +1,6 @@
 // "About me" pages across all catalogs: year in review, taste profile, all quotes.
 // Rendering only; the numbers come from insights.js. app.js passes its helpers in ctx.
+import { genreName } from './genres.js';
 import { CATALOGS, getCatalog } from './catalogs.js';
 import { quoteOfDay, publicScore, tasteProfile, versusPublic, yearReview, yearsOf } from './insights.js';
 import { getLang, plural, t } from './i18n.js';
@@ -70,7 +71,7 @@ export function createMe(ctx) {
         <div class="mbars">${r.months.map((n, m) => `<div class="m${m === top && n ? ' now' : ''}" title="${esc(t(MONTHS_FULL[m]))}: ${n}"><small class="mn">${n || ''}</small><i data-h="${Math.round((n / max) * 74)}"></i><small>${esc(t(MONTHS_FULL[m]).slice(0, 3))}</small></div>`).join('')}</div></section>
       ${r.best.length ? `<section class="me-sec"><h2>${t('Лучшее за год')}</h2><div class="grid yr-best">${r.best.map((x) => open(x.c, x.e, `${posterHTML(x.e.values, { ring: false })}${underCover(showTitle(x.e.values), cTitle(x.c), '', x.e.values.overall)}`, 'card')).join('')}</div></section>` : ''}
       <div class="me-panels">
-        ${r.genres.length ? `<section class="panel"><h2>${t('Жанры года')}</h2>${tallyHTML(r.genres)}</section>` : ''}
+        ${r.genres.length ? `<section class="panel"><h2>${t('Жанры года')}</h2>${tallyHTML(r.genres.map(([g, n]) => [genreName(g), n]))}</section>` : ''}
         ${r.authors.length ? `<section class="panel"><h2>${t('Авторы года')}</h2>${tallyHTML(r.authors)}</section>` : ''}
         ${r.worst ? `<section class="panel"><h2>${t('Разочарование года')}</h2>${rowHTML(r.worst.c, r.worst.e, dispScore(r.worst.e.values.overall))}</section>` : ''}
       </div>
@@ -107,8 +108,8 @@ export function createMe(ctx) {
         ${lead.length ? `<p class="lead-in">${esc(lead.join(', '))}</p>` : ''}
         <ul class="tally drivers">${p.drivers.map((d, i) => `<li${i < 3 && d.r >= 0.4 ? ' class="hi"' : ''}><span>${esc(label(d.f))}</span><i><b data-w="${Math.max(2, Math.round(d.r * 100))}"></b></i><em>${strength(d.r)}</em></li>`).join('')}</ul></section>` : ''}
       ${p.genres.length ? `<section class="panel"><h2>${t('Жанры по твоим оценкам')}</h2>
-        <p class="lead-in">${esc(p.genres[0].name)}</p>
-        <ul class="tally">${p.genres.map((g, i) => `<li${i ? '' : ' class="hi"'}><span>${esc(g.name)} <small>${g.n}</small></span><i><b data-w="${Math.round(g.mean * 10)}"></b></i><em>${fmt1(g.mean)}</em></li>`).join('')}</ul></section>` : ''}
+        <p class="lead-in">${esc(genreName(p.genres[0].name))}</p>
+        <ul class="tally">${p.genres.map((g, i) => `<li${i ? '' : ' class="hi"'}><span>${esc(genreName(g.name))} <small>${g.n}</small></span><i><b data-w="${Math.round(g.mean * 10)}"></b></i><em>${fmt1(g.mean)}</em></li>`).join('')}</ul></section>` : ''}
       </div>
       <section class="panel" id="versus">${versusHTML(c)}</section>`;
   }

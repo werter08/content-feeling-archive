@@ -7,6 +7,7 @@
 // Two covers are kept per entry: `poster` (Russian edition / Russian Wikipedia) and
 // `posterEn` (English edition / original poster), shown by interface language.
 // Every lookup is best-effort: any failure resolves to null.
+import { isCyrillic, makerOf } from './names.js';
 import { findWork, workCovers } from './fantlab.js';
 
 let opts = { lang: 'ru', omdbKey: '' };
@@ -100,6 +101,13 @@ export function sameTitle(a, b) {
   return common / new Set([...x, ...y]).size >= 0.75;
 }
 
+/**
+ * True when a page is about the work itself. sameTitle() also accepts a shorter page title, and
+ * "The Last of Us" is not "Making The Last of Us"; only a subtitle after . : ( or a dash may be missing.
+ */
+export const isPageOf = (page, title) => exactTitle(page, title) || exactTitle(page, String(title).split(/[.:(—–]/)[0])
+  || (sameTitle(page, title) && tokens(page).length > tokens(title).length);
+
 /** Best ru.wikipedia page whose title matches one of `titles`, else null. */
 async function wikiPage(query, titles, fetchImpl) {
   const p = new URLSearchParams({
@@ -114,6 +122,7 @@ async function wikiPage(query, titles, fetchImpl) {
   return {
     // Series pages often show a logo (SVG) rather than a poster: skip those.
     image: /\.svg/i.test(thumb) ? null : safeImageURL(thumb),
+    title: page.title,
     en: page.langlinks?.[0]?.['*'] || null,
     item: /^Q\d+$/.test(page.pageprops?.wikibase_item || '') ? page.pageprops.wikibase_item : null,
   };
@@ -256,10 +265,21 @@ export async function findEnglishTitle(catId, values, fetchImpl = fetch) {
   const title = String(values?.title || '').trim().slice(0, 300);
   if (!title) return null;
   if (/^[\x00-\x7F\u2019\u2013\u2014]+$/.test(title)) return title; // already Latin
-  if (catId === 'books') {
-    const w = await findWork(values, fetchImpl).catch(() => null);
-    if (w && LATIN_RE.test(w.original)) return w.original;
-  }
+  const w = catId === 'books' ? await findWork(values, fetchImpl).catch(() => null) : null;
+  if (w?.english && LATIN_RE.test(w.original)) return w.original;
   const wiki = await wikiPage([title, KIND[catId], values.author].filter(Boolean).join(' '), [title], fetchImpl);
-  return bare(wiki?.en) || null;
+  return (wiki && isPageOf(wiki.title, title) && bare(wiki.en)) || null;
+}
+
+/** How a Russian-spelled author, director or studio is written in English, or null. */
+export async function findMakerEn(catId, values, fetchImpl = fetch) {
+  const who = makerOf(values).trim().slice(0, 200);
+  if (!isCyrillic(who)) return null;
+  const p = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: who, gsrlimit: '5', prop: 'langlinks', lllang: 'en' });
+  const data = await getJSON(`https://ru.wikipedia.org/w/api.php?${p}`, fetchImpl);
+  const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  const en = bare(pages.find((x) => sameTitle(x.title, who))?.langlinks?.[0]?.['*']);
+  if (en && !isCyrillic(en)) return en;
+  const w = catId === 'books' ? await findWork(values, fetchImpl).catch(() => null) : null;
+  return w?.authorEn || null;
 }

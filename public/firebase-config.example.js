@@ -24,3 +24,6 @@ export const omdbKey = '';
 // Optional: donation links, shown in Settings. '' = hidden.
 // Stripe: Dashboard -> Payment Links (https://buy.stripe.com/...). PayPal: https://paypal.me/<name>.
 export const donate = { stripe: '', paypal: '' };
+
+// Address for the feedback button in Settings (visible to everyone). Empty = no button.
+export const feedback = '';

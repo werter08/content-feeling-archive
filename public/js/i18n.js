@@ -78,7 +78,7 @@ const EN = {
   'Добавить': 'Add',
   'Ещё действия': 'More actions',
   'Найти постеры для всех': 'Find posters for all',
-  'Добавить английские названия': 'Add English titles',
+  'Английские названия и имена': 'English titles and names',
   'CSV в формате Google Таблицы: можно переносить туда и обратно.': 'CSV in the Google Sheet format: move data back and forth.',
   'Скачать CSV': 'Download CSV',
   'Загрузить CSV': 'Upload CSV',
@@ -183,7 +183,9 @@ const EN = {
 
   // bulk + csv
   'У всех записей уже есть постер.': 'Every entry already has a poster.',
-  'У всех записей уже есть английское название.': 'Every entry already has an English title.',
+  'У всех записей уже есть английские названия и имена.': 'Every entry already has an English title and name.',
+  'Перевести': 'Translate', 'Перевожу…': 'Translating…', 'Показать оригинал': 'Show original',
+  'Имя автора EN': 'Author name EN',
   'Ищу {i} из {n}…': 'Searching {i} of {n}…',
   'Найдено: {f} из {n}.': 'Found: {f} of {n}.',
   ' Остальным можно вставить ссылку вручную.': ' Paste links for the rest by hand.',
@@ -198,6 +200,7 @@ const EN = {
 
   // settings
   'Помоги сделать приложение лучше': 'Help make this app better', 'Картой': 'By card',
+  'Архив впечатлений: отзыв': 'Archive of impressions: feedback', 'Нашли ошибку или есть идея?': 'Found a bug or have an idea?', 'Написать отзыв': 'Send feedback',
   'Язык интерфейса': 'Interface language',
   'Названия на карточках': 'Titles on cards',
   'Русские': 'Russian',

@@ -6,7 +6,8 @@
 import { normalizeAI } from './catalogs.js';
 import { findWork, getCycle } from './fantlab.js';
 import { findFranchise, partOf } from './franchise.js';
-import { sameTitle } from './posters.js';
+import { findMakerEn, isPageOf } from './posters.js';
+import { isCyrillic, makerOf } from './names.js';
 
 const LANG_NAME = { ru: 'Russian', en: 'English' };
 
@@ -85,7 +86,7 @@ export async function bookFacts(title, known, lang = 'ru', fetchImpl = fetch) {
   const cycleName = lang === 'en' ? cycle?.original || cycle?.name : cycle?.name;
   const values = {};
   if (w.year) values.year = String(w.year);
-  if (/[a-z]/i.test(w.original) && !/[а-яё]/i.test(w.original)) values.titleEn = w.original;
+  if (w.english && /[a-z]/i.test(w.original) && !/[а-яё]/i.test(w.original)) values.titleEn = w.original;
   if (w.author && lang !== 'en') values.author = w.author;
   if (cycleName && n) values.series = `${cycleName} #${n}`;
   const facts = [
@@ -95,7 +96,7 @@ export async function bookFacts(title, known, lang = 'ru', fetchImpl = fetch) {
     cycleName && n && `Серия: ${cycleName}, книга ${n}`,
     w.description && `Описание: ${w.description}`,
   ].filter(Boolean).join('\n');
-  return { values, facts, url: w.url, cycle, n: n || null };
+  return { values, facts, authorEn: w.authorEn, url: w.url, cycle, n: n || null };
 }
 
 /**
@@ -114,7 +115,7 @@ export async function fill(c, title, known, generate, fetchImpl = fetch, lang = 
     wiki = await wikipedia([title, c.aiKind, safeKnown.author].filter(Boolean).join(' '), 'ru', fetchImpl);
     // The search returns something even when there is no article: a page about another work only misleads.
     const page = wiki && decodeURIComponent(wiki.url.split('/wiki/')[1]).replace(/_/g, ' ');
-    if (wiki && ![title, safeKnown.titleEn].some((x) => x && (sameTitle(page, x) || (wiki.en && sameTitle(wiki.en, x))))) wiki = null;
+    if (wiki && ![title, safeKnown.titleEn].some((x) => x && (isPageOf(page, x) || (wiki.en && isPageOf(wiki.en, x))))) wiki = null;
   }
   let values;
   try {
@@ -126,6 +127,11 @@ export async function fill(c, title, known, generate, fetchImpl = fetch, lang = 
   // Wikipedia's interlanguage link is the most reliable English title.
   if (wiki?.en && c.fields.some((f) => f.key === 'titleEn')) values.titleEn = normalizeAI(c, { titleEn: wiki.en }).titleEn || values.titleEn;
   if (book) Object.assign(values, normalizeAI(c, book.values));
+  const who = makerOf({ ...safeKnown, ...values });
+  if (isCyrillic(who)) {
+    const makerEn = book?.authorEn || await findMakerEn(c.id, { ...safeKnown, ...values, title }, fetchImpl).catch(() => null);
+    if (makerEn) values.makerEn = makerEn;
+  }
   // Franchises come from Wikidata only: models tend to invent the numbering.
   if (c.id === 'films' || c.id === 'games') {
     const known = { title, titleEn: values.titleEn || safeKnown.titleEn };

@@ -1,6 +1,9 @@
 import { CATALOGS, FICTION, NONFICTION, ValidationError, average, field, getCatalog, kindOf, normalize, scoreFields } from './catalogs.js';
 import { findFranchise, findSeasons, partOf } from './franchise.js';
-import { genreKey, genresOf } from './insights.js';
+import { genresOf } from './insights.js';
+import { genreKey, genreName } from './genres.js';
+import { isCyrillic, makerName, makerOf } from './names.js';
+import { needsTranslation, translateNote } from './translate.js';
 import { DROPPED, finish, isActive, isFinished, percent, step } from './progress.js';
 import { REMIND_DAYS, buildBackup, countBackup, parseBackup, planRestore } from './backup.js';
 import { PAGES, createMe } from './me.js';
@@ -11,11 +14,11 @@ import { accessOf, buildCard, parseLink, countsOf, primeFirst, primeOf } from '.
 import { KIND_SYSTEM, kindPrompt, parseKinds, unsorted } from './bookkind.js';
 import { exportCSV, importCSV } from './csv.js';
 import { fill as aiFill } from './ai.js';
-import { bestMatch, exactTitle, wikiQueue, autoPoster, configurePosters, displayURL, findEnglishTitle, findPoster, findPosters, largeURL, posterOf, safeImageURL, sameTitle } from './posters.js';
+import { bestMatch, exactTitle, wikiQueue, autoPoster, configurePosters, displayURL, findEnglishTitle, findMakerEn, findPoster, findPosters, largeURL, posterOf, safeImageURL, sameTitle } from './posters.js';
 import { findWork, getCycle, ownSeriesName, workCovers, queue as fantlabQueue } from './fantlab.js';
 import { RATING_TTL, findRatings, ratingKey } from './ratings.js';
 import { SERIAL, seriesSystem, SERIES_TTL, findBook, parseSeries, parseSeriesField, seriesKey, seriesPrompt, draftSeries, matchSeries, seriesField } from './series.js';
-import { donateLinks } from './donate.js';
+import { donateLinks, feedbackLink } from './donate.js';
 import { openSheet } from './sheet.js';
 import { applyStatic, captureStatic, getLang, locale, plural, setLang, t } from './i18n.js';
 import { ERAS, MOODS, PLANNED, SERIES_FILTERS, fitsSeriesFilter, seriesIds, buildRecPrompt, parseRecs, recSystem, recToValues, tasteEntries } from './recs.js';
@@ -144,7 +147,7 @@ function todayISO() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const creatorOf = (v) => v.author || v.developer || v.director || v.creator || '';
+const creatorOf = (v) => makerName(v, titlesLang());
 
 // ---------- navigation ----------
 function renderTabs() {
@@ -329,8 +332,10 @@ function renderGenreDd(all) {
   $('genreDd').hidden = !has;
   if (!has) return;
   const n = new Map(); // key -> count
-  const name = new Map(); // key -> shortest spelling in the archive
-  for (const e of all) for (const g of genresOf(e.values)) { const k = genreKey(g); if (!name.has(k) || g.length < name.get(k).length) name.set(k, g); }
+  const name = new Map(); // key -> the usual spelling in the archive
+  const uses = new Map();
+  for (const e of all) for (const g of genresOf(e.values)) uses.set(g, (uses.get(g) || 0) + 1);
+  for (const [g] of [...uses].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)) { const k = genreKey(g); if (!name.has(k)) name.set(k, genreName(g)); }
   for (const e of visibleEntries()) for (const k of new Set(genresOf(e.values).map(genreKey))) n.set(k, (n.get(k) || 0) + 1);
   for (const g of state.genres) if (!n.has(g)) n.set(g, 0);
   const on = (g) => state.genres.includes(g);
@@ -476,7 +481,7 @@ function cardHTML(c, e, eager = false) {
   // Status is worth a line only when it is not simply "finished".
   const note = isPlanned(e) || v.status === 'бросил' ? t(v.status) : isActive(v) ? progressText(c, v) || t(v.status)
     : !Number(v.overall) ? (readOnly() ? t('без оценки') : t('Поставить оценку')) : /\p{L}/u.test(v.series || '') ? v.series : ''; // a bare "1-2" says nothing on a card
-  const meta = creatorOf(v) || [v.year, v.genre?.split(',')[0]].filter(Boolean).join(', ');
+  const meta = creatorOf(v) || [v.year, genreName(v.genre?.split(',')[0] || '')].filter(Boolean).join(', ');
   const cls = (v.status === 'бросил' ? ' dropped' : isPlanned(e) ? ' planned' : '') + (state.select?.has(e.id) ? ' sel' : '');
   return `<button type="button" class="card${cls}" data-id="${esc(e.id)}"${state.select ? ` aria-pressed="${state.select.has(e.id)}"` : ''}>
     ${posterHTML(v, { eager, extra:
@@ -701,7 +706,7 @@ function renderDetail() {
         ${kicker ? `<p class="d-kicker"><i class="dot ${statusTone(v.status || '')}"></i>${esc(kicker)}</p>` : ''}
         <h2 id="dTitle">${esc(showTitle(v))}</h2>
         ${sub.length ? `<p class="d-sub">${sub.map(esc).join(' · ')}</p>` : ''}
-        ${genres.length ? `<p class="d-tags">${genres.slice(0, 5).map((g) => `<button type="button" data-genre="${esc(g.toLowerCase())}" title="${esc(t('Показать все с этим жанром'))}">${esc(g)}</button>`).join('')}</p>` : ''}
+        ${genres.length ? `<p class="d-tags">${genres.slice(0, 5).map((g) => `<button type="button" data-genre="${esc(g.toLowerCase())}" title="${esc(t('Показать все с этим жанром'))}">${esc(genreName(g))}</button>`).join('')}</p>` : ''}
         <div class="d-score">
           <div class="ring big${v.overall ? '' : ' none'}" data-p="${(Number(v.overall) || 0) * 10}"><b>${v.overall ? esc(dispScore(v.overall)) : '—'}</b></div>
           <div class="d-score-t"><b>${v.overall ? t('Моя оценка') : t('Пока без оценки')}</b><span>${avg != null ? t('средняя по категориям {n}', { n: fmt1(avg) }) : t('оцени, как ощущалось')}</span></div>
@@ -720,13 +725,40 @@ function renderDetail() {
     </div></section>` : ''}
     ${c.id === 'series' ? '<section class="d-sec" id="dSeasons" hidden></section>' : ''}
     ${facts ? `<section class="d-sec"><h3>${t('Детали')}</h3><dl class="d-facts">${facts}</dl></section>` : ''}</div>
-    <div>${v.notes ? `<section class="d-sec"><h3>${t('Заметки')}</h3><p class="d-notes">${esc(v.notes)}</p></section>` : ''}
+    <div>${v.notes ? `<section class="d-sec"><h3>${t('Заметки')}</h3><p class="d-notes">${esc(v.notes)}</p>${canTranslate(v) ? `<button type="button" class="tr-btn" data-act="tr-notes">${icon('lang')}<span>${t('Перевести')}</span></button>` : ''}</section>` : ''}
     ${c.id === 'books' ? '<section class="d-sec d-quotes" id="dQuotes" hidden></section>' : ''}</div></div>`;
   applyVars($('dBody'));
   if (c.id === 'books') { watchDetailQuotes(e); renderQuotes(); } else stopQuotes();
   if (swipe) { if (morphing) morphing.then(() => mountSeries(e)); else mountSeries(e); }
   if (c.id === 'series') mountSeasons(e);
   fillRatings($('dBody').querySelector('[data-rates]'), c.id, v);
+}
+
+// ---------- translating someone else's notes ----------
+// Signed-in readers only: every request spends the shared free AI limit.
+const canTranslate = (v) => readOnly() && !!fb?.currentUser?.() && needsTranslation(v.notes, getLang());
+const translated = new Map(); // note -> translation, until the page is closed
+
+async function toggleTranslation(btn) {
+  const p = btn.previousElementSibling, text = btn.querySelector('span');
+  const v = (state.entries[state.cat] || []).find((e) => e.id === state.detailId)?.values;
+  if (!v?.notes) return;
+  if (btn.dataset.on) { delete btn.dataset.on; p.textContent = v.notes; text.textContent = t('Перевести'); return; }
+  const key = `${getLang()}:${v.notes}`;
+  btn.disabled = true;
+  text.textContent = t('Перевожу…');
+  try {
+    if (!translated.has(key)) translated.set(key, await translateNote(v.notes, getLang(), fb.generate));
+    if (!btn.isConnected) return;
+    p.textContent = translated.get(key);
+    btn.dataset.on = '1';
+    text.textContent = t('Показать оригинал');
+  } catch (err) {
+    text.textContent = t('Перевести');
+    toast(aiError(err));
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 // ---------- quotes (ReadEra import or pasted by hand) ----------
@@ -1686,7 +1718,7 @@ function recHeroHTML(c, r, owned) {
       <h2>${esc(recTitle(r))}</h2>
       ${sub.length ? `<p class="d-sub">${sub.map(esc).join(' · ')}</p>` : ''}
       ${r.series ? `<p class="rec-ser">${icon('stack')}<span>${esc(recSeriesText(r.series, true))}</span>${serStatusTag(r.series)}</p>` : ''}
-      ${r.genre ? `<div class="d-genres">${r.genre.split(',').map((g) => `<span>${esc(g.trim())}</span>`).join('')}</div>` : ''}
+      ${r.genre ? `<div class="d-genres">${r.genre.split(',').map((g) => `<span>${esc(genreName(g.trim()))}</span>`).join('')}</div>` : ''}
       <div class="ext-rates" data-rates="${esc(c.id)}" hidden></div>
       <p class="why"><small>${t('Почему тебе')}</small>${esc(r.why)}</p>
       <div class="d-actions">${recActions(r, 0, owned)}</div>
@@ -1926,16 +1958,21 @@ async function bulkSeries() {
 
 async function bulkEnglish() {
   const c = cat();
-  const todo = (state.entries[c.id] || []).filter((e) => !e.values.titleEn);
-  if (!todo.length) { $('postersMsg').textContent = t('У всех записей уже есть английское название.'); return; }
+  const noName = (v) => !v.makerEn && isCyrillic(makerOf(v));
+  const todo = (state.entries[c.id] || []).filter((e) => !e.values.titleEn || noName(e.values));
+  if (!todo.length) { $('postersMsg').textContent = t('У всех записей уже есть английские названия и имена.'); return; }
   $('enBtn').disabled = true;
   let found = 0;
+  const names = new Map(); // one lookup per person
   try {
     for (const [i, e] of todo.entries()) {
       $('postersMsg').textContent = t('Ищу {i} из {n}…', { i: i + 1, n: todo.length });
-      const en = await findEnglishTitle(c.id, e.values);
-      if (!en) continue;
-      await fb.updateEntry(c.id, e.id, normalize(c, { ...e.values, titleEn: en }));
+      const titleEn = e.values.titleEn || await findEnglishTitle(c.id, e.values);
+      const who = makerOf(e.values);
+      if (noName(e.values) && !names.has(who)) names.set(who, await findMakerEn(c.id, e.values));
+      const makerEn = e.values.makerEn || names.get(who);
+      if ((titleEn || '') === (e.values.titleEn || '') && (makerEn || '') === (e.values.makerEn || '')) continue;
+      await fb.updateEntry(c.id, e.id, normalize(c, { ...e.values, titleEn: titleEn || '', makerEn: makerEn || '' }));
       found++;
     }
     $('postersMsg').textContent = t('Найдено: {f} из {n}.', { f: found, n: todo.length }) + (found < todo.length ? t(' Остальные можно вписать вручную.') : '');
@@ -2049,7 +2086,9 @@ function syncCard() {
 
 function supportHTML() {
   const links = donateLinks(fb?.donate);
-  return links.length ? `<section class="support">${icon('heart')}<b>${t('Помоги сделать приложение лучше')}</b><span>${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${l.name === 'Stripe' ? t('Картой') : esc(l.name)}</a>`).join('')}</span></section>` : '';
+  const mail = feedbackLink(fb?.feedback, t('Архив впечатлений: отзыв'));
+  return (mail ? `<section class="support">${icon('mail')}<b>${t('Нашли ошибку или есть идея?')}</b><span><a class="btn" href="${esc(mail)}">${t('Написать отзыв')}</a></span></section>` : '')
+    + (links.length ? `<section class="support">${icon('heart')}<b>${t('Помоги сделать приложение лучше')}</b><span>${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${l.name === 'Stripe' ? t('Картой') : esc(l.name)}</a>`).join('')}</span></section>` : '');
 }
 
 async function renderSettings() {
@@ -3030,6 +3069,8 @@ $('detail').addEventListener('click', (e) => {
   }
   const rate = e.target.closest('[data-rate]');
   if (rate) { quickRate(rate.dataset.rate); return; }
+  const tr = e.target.closest('[data-act="tr-notes"]');
+  if (tr) { toggleTranslation(tr); return; }
   const tag = e.target.closest('[data-genre]');
   if (tag) { filterByGenre(tag.dataset.genre); return; }
   if (e.target.closest('[data-act="to-list"]')) { lists.pick([refOf(state.cat, state.detailId)]); return; }
@@ -3069,6 +3110,7 @@ $('form').addEventListener('input', (e) => {
   if (k === 'status') { statusChanged(prev); return; }
   if (state.aiKeys.delete(k)) e.target.closest('.fld').classList.remove('ai-filled');
   if (k === 'title' && !state.draft.poster) renderPoster();
+  if (['author', 'developer', 'director', 'creator'].includes(k)) state.draft.makerEn = '';
   if (k === 'poster') { state.draft.posterEn = ''; renderPoster(); } // a pasted cover is used in every language
 });
 $('gKind').addEventListener('click', (e) => {

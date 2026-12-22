@@ -13,3 +13,6 @@ export function donateLinks(cfg) {
     return u.protocol === 'https:' && !u.username && hosts.includes(u.hostname) && !u.pathname.startsWith('/test_') ? [{ name, url: u.href }] : [];
   });
 }
+
+/** mailto: link for a plain address, or '' when there is none. */
+export const feedbackLink = (email, subject) => (/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email || '') ? `mailto:${email}?subject=${encodeURIComponent(subject)}` : '');

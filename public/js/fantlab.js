@@ -91,6 +91,8 @@ export async function getWork(id, fetchImpl = fetch) {
     title: clean(d.work_name, 200),
     original: clean(d.work_name_orig, 200),
     author: (d.authors || []).map((a) => clean(a.name, 80)).filter(Boolean).join(', '),
+    authorEn: (d.authors || []).map((a) => clean(a.name_orig, 80)).filter((n) => /[a-z]/i.test(n) && !/[а-яё]/i.test(n)).join(', '),
+    english: !d.lang_code || d.lang_code === 'en', // otherwise `original` is French, Japanese…
     year: Number(d.work_year) > 1000 ? Number(d.work_year) : null,
     description: clean(d.work_description, 1200),
     rating: rating > 0 && voters > 0 ? { value: Math.round(rating * 10) / 10, voters } : null,

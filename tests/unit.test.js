@@ -823,3 +823,52 @@ test('the page itself is never kept by the browser cache, so a new version shows
   assert.equal(root?.headers.find((h) => h.key === 'Cache-Control')?.value, 'no-cache');
   assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /fetch\(request\.url, \{ cache: 'no-cache'/);
 });
+
+test('English readers get English genres, names and only the right titles', async () => {
+  const { genreKey, genreName } = await import('../public/js/genres.js');
+  const { makerName, translit } = await import('../public/js/names.js');
+  const { needsTranslation, translateNote } = await import('../public/js/translate.js');
+  const { findEnglishTitle, findMakerEn, isPageOf, wikiQueue } = await import('../public/js/posters.js');
+  const { setLang, getLang } = await import('../public/js/i18n.js');
+  const { CATALOGS } = await import('../public/js/catalogs.js');
+  const was = getLang();
+  try {
+    setLang('en');
+    assert.deepEqual(['Боевики', 'документальные', 'янг-эдалт', 'тёмное фэнтези', 'редкость'].map(genreName), ['action', 'documentary', 'young adult', 'dark fantasy', 'редкость']);
+    setLang('ru');
+    assert.equal(genreName('Боевики'), 'Боевики');
+  } finally { setLang(was); }
+  assert.equal(genreKey('ya'), genreKey('молодежная литература'));
+  assert.notEqual(genreKey('фэнтези'), genreKey('темное фэнтези'));
+
+  assert.equal(makerName({ author: 'Наоми Новик', makerEn: 'Naomi Novik' }, 'en'), 'Naomi Novik');
+  assert.equal(makerName({ author: 'Наоми Новик', makerEn: 'Naomi Novik' }, 'ru'), 'Наоми Новик');
+  assert.equal(makerName({ developer: 'Анна Щукина' }, 'en'), 'Anna Shchukina');
+  assert.equal(translit('Достоевский'), 'Dostoevsky');
+  for (const c of CATALOGS) assert.ok(c.fields.filter((x) => x.type !== 'avg').length <= 40, c.id); // limit in firestore.rules
+
+  assert.equal(isPageOf('The Last of Us', 'Создание игры «The Last of Us»'), false);
+  assert.equal(isPageOf('Дюна (роман)', 'Дюна'), true);
+  assert.equal(isPageOf('Sapiens', 'Sapiens. Краткая история человечества'), true);
+  const wiki = (title, en) => async (url) => ({ ok: String(url).includes('ru.wikipedia'), status: 200, json: async () => ({ query: { pages: { 1: { index: 1, title, langlinks: [{ '*': en }] } } } }) });
+  const gap = wikiQueue.gap; wikiQueue.gap = 0;
+  try {
+    assert.equal(await findEnglishTitle('films', { title: 'Создание игры «The Last of Us»' }, wiki('The Last of Us', 'The Last of Us')), null);
+    assert.equal(await findEnglishTitle('films', { title: 'Игра на понижение' }, wiki('Игра на понижение (фильм)', 'The Big Short (film)')), 'The Big Short');
+    assert.equal(await findMakerEn('films', { director: 'Федор Михайлович Достоевский' }, wiki('Достоевский, Фёдор Михайлович', 'Fyodor Dostoevsky')), 'Fyodor Dostoevsky');
+    assert.equal(await findMakerEn('films', { director: 'Иван Петров' }, wiki('Сидоров, Олег', 'Oleg Sidorov')), null);
+  } finally { wikiQueue.gap = gap; }
+
+  assert.equal(needsTranslation('chital knigu do etogo, poshlo horosho. mne ponravilsya henk', 'en'), true);
+  assert.equal(needsTranslation('Плакала дважды', 'en'), true);
+  assert.equal(needsTranslation('I loved the ending and the music was great', 'en'), false);
+  assert.equal(needsTranslation('Плакала дважды', 'ru'), false);
+  assert.equal(await translateNote('Хорошо', 'en', async () => '```json\n{"text":"Good"}\n```'), 'Good');
+  await assert.rejects(translateNote('Хорошо', 'en', async () => 'sorry'));
+});
+
+test('feedback link takes only a plain address', async () => {
+  const { feedbackLink } = await import('../public/js/donate.js');
+  assert.equal(feedbackLink('me@example.com', 'Hi there'), 'mailto:me@example.com?subject=Hi%20there');
+  for (const bad of ['', undefined, 'me@example', 'me@example.com?bcc=x@y.zz', 'javascript:alert(1)']) assert.equal(feedbackLink(bad, 'x'), '');
+});

@@ -1,4 +1,5 @@
 // Year in review and taste profile: plain statistics over the archive, no AI. Pure module.
+import { genreKey } from './genres.js';
 import { average, scoreFields } from './catalogs.js';
 import { DROPPED, isActive, isFinished, PLANNED } from './progress.js';
 
@@ -19,8 +20,14 @@ function tally(names) {
   return [...m.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 /** One key for singular and plural: "драма" = "драмы", "thriller" = "thrillers". */
-export const genreKey = (g) => g.replace(/ё/g, 'е').split(' ').map((w) => (w.length > 4 ? w.replace(/(ы|и|а|я|ь|й|s)$/, '') : w)).join(' ');
+export { genreKey };
 export const genresOf = (v) => [...new Set(String(v.genre || '').split(/[,;/]/).map((g) => g.trim().toLowerCase()).filter(Boolean))];
+
+/** Genres of each entry, with every genre spelled the way it is met first. */
+function oneSpelling(entries) {
+  const first = new Map();
+  return entries.map((e) => [...new Set(genresOf(e.values).map((g) => { const k = genreKey(g); if (!first.has(k)) first.set(k, g); return first.get(k); }))]);
+}
 
 const dated = (e, year) => (e.values.date || '').startsWith(`${year}-`) && !isActive(e.values) && e.values.status !== PLANNED;
 
@@ -50,7 +57,7 @@ export function yearReview(data, cats, year) {
     mean: mean(rated.map((r) => overallOf(r.e))),
     best: rated.slice(0, 5),
     worst: low && overallOf(low.e) <= 6 && overallOf(low.e) < overallOf(rated[0].e) && !rated.slice(0, 5).includes(low) ? low : null,
-    genres: tally(done.flatMap((r) => genresOf(r.e.values))).slice(0, 6),
+    genres: tally(oneSpelling(done.map((r) => r.e)).flat()).slice(0, 6),
     authors: tally(done.map((r) => r.e.values.author || '')).filter(([, n]) => n > 1).slice(0, 4),
   };
 }
@@ -81,7 +88,8 @@ export function tasteProfile(c, entries) {
     .filter((d) => d.r != null).sort((a, b) => b.r - a.r);
   const all = mean(rated.map(overallOf));
   const byGenre = new Map();
-  for (const e of rated) for (const g of genresOf(e.values)) byGenre.set(g, [...(byGenre.get(g) || []), overallOf(e)]);
+  const spelled = oneSpelling(rated);
+  for (const [i, e] of rated.entries()) for (const g of spelled[i]) byGenre.set(g, [...(byGenre.get(g) || []), overallOf(e)]);
   const genres = [...byGenre].filter(([, l]) => l.length > 1).map(([name, l]) => ({ name, n: l.length, mean: mean(l) }))
     .sort((a, b) => b.mean - a.mean || b.n - a.n).slice(0, 8);
   return { rated: rated.length, mean: all, drivers, genres };
