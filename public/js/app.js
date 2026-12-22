@@ -2049,7 +2049,7 @@ function syncCard() {
 
 function supportHTML() {
   const links = donateLinks(fb?.donate);
-  return links.length ? `<section class="support">${icon('heart')}<b>${t('Помоги сделать приложение лучше')}</b><span>${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>`).join('')}</span></section>` : '';
+  return links.length ? `<section class="support">${icon('heart')}<b>${t('Помоги сделать приложение лучше')}</b><span>${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${l.name === 'Stripe' ? t('Картой') : esc(l.name)}</a>`).join('')}</span></section>` : '';
 }
 
 async function renderSettings() {

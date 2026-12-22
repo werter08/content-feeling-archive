@@ -197,7 +197,7 @@ const EN = {
   'Не удалось подключиться к Firebase: {e}': 'Could not connect to Firebase: {e}',
 
   // settings
-  'Помоги сделать приложение лучше': 'Help make this app better',
+  'Помоги сделать приложение лучше': 'Help make this app better', 'Картой': 'By card',
   'Язык интерфейса': 'Interface language',
   'Названия на карточках': 'Titles on cards',
   'Русские': 'Russian',
