@@ -20,6 +20,7 @@ import { RATING_TTL, findRatings, ratingKey } from './ratings.js';
 import { SERIAL, seriesSystem, SERIES_TTL, findBook, parseSeries, parseSeriesField, seriesKey, seriesPrompt, draftSeries, matchSeries, seriesField } from './series.js';
 import { donateLinks, feedbackLink } from './donate.js';
 import { openSheet } from './sheet.js';
+import { paintBars } from './paint.js';
 import { applyStatic, captureStatic, getLang, locale, plural, setLang, t } from './i18n.js';
 import { ERAS, MOODS, PLANNED, SERIES_FILTERS, fitsSeriesFilter, seriesIds, buildRecPrompt, parseRecs, recSystem, recToValues, tasteEntries } from './recs.js';
 import { MAP_SYSTEM, analyze, applyMapping, importList, mapPrompt, parseMapAnswer } from './smartimport.js';
@@ -3158,6 +3159,18 @@ $('gKind').addEventListener('click', (e) => {
   renderScores();
   updateAvg();
   $('gKind').querySelector('[aria-checked=true]')?.focus();
+});
+paintBars($('gScores'), '.srow:not(.overall) [data-score]', (b) => {
+  const n = Number(b.dataset.n);
+  state.draft[b.dataset.score] = String(n * per());
+  for (const x of b.parentElement.children) {
+    const i = Number(x.dataset.n);
+    x.className = i === n ? 'cur' : i < n ? 'on' : '';
+    x.setAttribute('aria-pressed', String(i === n));
+  }
+  b.closest('.srow').querySelector('.sv').textContent = n;
+  setDirty(true);
+  updateAvg();
 });
 $('gScores').addEventListener('click', (e) => {
   const b = e.target.closest('[data-score]');

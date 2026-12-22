@@ -2,6 +2,7 @@
 // Nothing leaves the device until the visitor signs in and saves.
 import { CATALOGS, field, getCatalog, normalize } from './catalogs.js';
 import { genreKey, genreName } from './genres.js';
+import { paintBars } from './paint.js';
 import { WORKS, workValues } from './works.js';
 
 export const MAX_PICKS = 3;
@@ -148,6 +149,19 @@ export function createWelcome({ $, esc, icon, t, applyVars, posterHTML, showTitl
   function open() { s = fresh(); $('signin').hidden = true; root.hidden = false; render(); }
   function close() { root.hidden = true; $('signin').hidden = false; delete document.body.dataset.cat; $('tryBtn').focus(); }
 
+  function score(b) {
+    const k = b.dataset.wScore, n = Number(b.dataset.n), r = (s.ratings[s.picks[s.at]] ||= {});
+    r[k] = n;
+    for (const x of b.parentElement.children) { x.classList.toggle('on', Number(x.dataset.n) <= n); x.setAttribute('aria-pressed', String(x === b)); }
+    if (k === 'overall') {
+      const st = $('wStamp');
+      st.hidden = true; void st.offsetWidth; st.hidden = false; // replays the stamp
+      st.textContent = n;
+      $('wBody').querySelector('.w-more').inert = false;
+    } else b.parentElement.nextElementSibling.textContent = n;
+    renderFoot();
+  }
+
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -160,19 +174,9 @@ export function createWelcome({ $, esc, icon, t, applyVars, posterHTML, showTitl
       b.setAttribute('aria-pressed', String(i < 0));
       $('wBody').classList.toggle('full', s.picks.length >= MAX_PICKS);
       renderFoot();
-    } else if (b.dataset.wScore) {
-      const k = b.dataset.wScore, n = Number(b.dataset.n), r = (s.ratings[s.picks[s.at]] ||= {});
-      r[k] = n;
-      for (const x of b.parentElement.children) { x.classList.toggle('on', Number(x.dataset.n) <= n); x.setAttribute('aria-pressed', String(x === b)); }
-      if (k === 'overall') {
-        const st = $('wStamp');
-        st.hidden = true; void st.offsetWidth; st.hidden = false; // replays the stamp
-        st.textContent = n;
-        $('wBody').querySelector('.w-more').inert = false;
-      } else b.parentElement.nextElementSibling.textContent = n;
-      renderFoot();
-    }
+    } else if (b.dataset.wScore) score(b);
   });
+  paintBars($('wBody'), '.w-bar [data-w-score]', score);
 
   /** Real posters behind the headline instead of coloured cards. */
   function wall() {

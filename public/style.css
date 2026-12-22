@@ -1438,3 +1438,7 @@ button.w-pick{position:relative;display:block;padding:0;border:0;background:none
   .recs-intro{padding:26px 18px;gap:16px}.recs-intro .orb{display:none}
   :has(>#recsBtn[hidden])>.info-w{display:none}
 }
+/* fill score bars in one stroke */
+.srow:not(.overall) .dots,.w-bar{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.srow:not(.overall) .dots button,.w-bar button{touch-action:pan-y}
+.painting,.painting *{cursor:grabbing !important}

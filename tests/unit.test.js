@@ -915,3 +915,11 @@ test('tour before sign-in: valid entries, a pick from liked genres, choices kept
   assert.deepEqual(w.takePending(Date.now() + 2 * 3600e3), [], 'too old');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: had });
 });
+
+test('score strokes: a fast move still passes over every bar in between', async () => {
+  const { between } = await import('../public/js/paint.js');
+  const pts = between({ x: 0, y: 0 }, { x: 0, y: 300 });
+  assert.deepEqual(pts.at(-1), { x: 0, y: 300 });
+  for (let i = 1; i < pts.length; i++) assert.ok(pts[i].y - pts[i - 1].y <= 6);
+  assert.deepEqual(between({ x: 5, y: 5 }, { x: 5, y: 5 }), [{ x: 5, y: 5 }]);
+});
