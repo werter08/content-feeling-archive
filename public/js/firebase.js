@@ -191,9 +191,12 @@ const withLike = async (snap) => {
 
 /** One page of open archives: sort 'likes' or 'new', optionally only one main catalog. */
 export async function listPeople(sort, after, prime = '') {
-  const snap = await fsM.getDocsFromServer(fsM.query(fsM.collection(db, 'directory'), fsM.where('listed', '==', true),
-    ...(prime ? [fsM.where('prime', '==', prime)] : []), fsM.orderBy(sort === 'new' ? 'listedAt' : 'likes', 'desc'), ...(after ? [fsM.startAfter(after)] : []), fsM.limit(PEOPLE)));
-  return { items: await Promise.all(snap.docs.map(withLike)), next: snap.docs.length === PEOPLE ? snap.docs.at(-1) : null };
+  const page = (only) => fsM.getDocsFromServer(fsM.query(fsM.collection(db, 'directory'), fsM.where('listed', '==', true),
+    ...(only ? [fsM.where('prime', '==', only)] : []), fsM.orderBy(sort === 'new' ? 'listedAt' : 'likes', 'desc'), ...(after ? [fsM.startAfter(after)] : []), fsM.limit(PEOPLE)));
+  // While Google is still building the category index, filter the plain list here.
+  const snap = await page(prime).catch((e) => { if (!prime || e.code !== 'failed-precondition') throw e; return page(''); });
+  const docs = prime ? snap.docs.filter((d) => d.data().prime === prime) : snap.docs;
+  return { items: await Promise.all(docs.map(withLike)), next: snap.docs.length === PEOPLE ? snap.docs.at(-1) : null };
 }
 
 /** The card of one listed archive, or null. */

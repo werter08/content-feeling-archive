@@ -1308,3 +1308,4 @@ button:not([class]),button.primary,button.ghost,button.danger,button.sm,.btn,.sm
 @media(max-width:700px){.pub-bar{justify-content:flex-start}.pub-bar #pubText{flex-basis:100%}.pub-bar #pubMine{margin-left:auto}}
 .wall{grid-auto-rows:max-content}
 @media(max-width:700px){.wall .poster{padding:8px}.wall .ptitle{font-size:9px;hyphens:none}}
+.err{overflow-wrap:anywhere}
