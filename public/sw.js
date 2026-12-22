@@ -69,7 +69,8 @@ async function keepPage(res) {
 async function page(request) {
   const saved = await (await caches.open(SHELL)).match('/');
   let late = false;
-  const net = fetch(request).then(async (res) => {
+  // Always asks the server: the browser's own cache could hold an old version.
+  const net = fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }).then(async (res) => {
     if (!late && res.ok && !res.redirected) await keepPage(res);
     return res;
   });

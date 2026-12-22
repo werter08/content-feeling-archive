@@ -816,3 +816,10 @@ test('donation links: only real Stripe and PayPal pages', async () => {
   assert.deepEqual(donateLinks({ stripe: 'https://buy.stripe.com/abc', paypal: 'https://paypal.me/someone' }).map((l) => l.name), ['Stripe', 'PayPal']);
   for (const stripe of ['http://buy.stripe.com/a', 'https://buy.stripe.com.evil.io/a', 'https://buy.stripe.com/test_a', 'javascript:alert(1)', 'https://u@buy.stripe.com/a']) assert.deepEqual(donateLinks({ stripe }), [], stripe);
 });
+
+test('the page itself is never kept by the browser cache, so a new version shows at once', () => {
+  const { hosting } = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
+  const root = hosting.headers.find((h) => h.source === '/');
+  assert.equal(root?.headers.find((h) => h.key === 'Cache-Control')?.value, 'no-cache');
+  assert.match(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), /fetch\(request\.url, \{ cache: 'no-cache'/);
+});
