@@ -2,6 +2,7 @@
 // Data layout: users/{uid}/catalogs/{catalogId}/entries/{entryId}
 //   { values: {key: string}, createdAt: Timestamp, updatedAt: Timestamp }
 // Firestore rules only let a signed-in user touch their own users/{uid} tree.
+import { isWebKit } from './webkit.js';
 import { KEY_RE, newKey } from './share.js';
 
 const V = '13.4.0';
@@ -33,6 +34,8 @@ let db;
 try {
   // Offline cache: the archive opens and edits without network, syncs later.
   db = fsM.initializeFirestore(app, {
+    // WebKit sometimes never hands over the first streamed answer: cards stay empty until a reload.
+    ...(isWebKit() && { experimentalForceLongPolling: true }),
     localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }),
   });
 } catch {

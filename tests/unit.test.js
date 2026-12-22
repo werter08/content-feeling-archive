@@ -872,3 +872,12 @@ test('feedback link takes only a plain address', async () => {
   assert.equal(feedbackLink('me@example.com', 'Hi there'), 'mailto:me@example.com?subject=Hi%20there');
   for (const bad of ['', undefined, 'me@example', 'me@example.com?bcc=x@y.zz', 'javascript:alert(1)']) assert.equal(feedbackLink(bad, 'x'), '');
 });
+
+test('WebKit is recognised, Chrome is not', async () => {
+  const { isWebKit } = await import('../public/js/webkit.js');
+  const base = 'Mozilla/5.0 (X) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
+  assert.equal(isWebKit(`${base}Version/26.0 Safari/605.1.15`), true);
+  assert.equal(isWebKit(`${base}CriOS/140.0 Mobile/15E148 Safari/604.1`), true); // Chrome on iPhone
+  assert.equal(isWebKit(`${base}Chrome/140.0.0.0 Safari/537.36`), false);
+  assert.equal(isWebKit('Mozilla/5.0 (X; rv:140.0) Gecko/20100101 Firefox/140.0'), false);
+});
