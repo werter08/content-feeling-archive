@@ -1315,3 +1315,4 @@ button:not([class]),button.primary,button.ghost,button.danger,button.sm,.btn,.sm
 .support{grid-column:1/-1;display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding-top:18px;border-top:1px solid var(--line)}
 .support>.ic{color:var(--accent)}.support>span{display:flex;gap:8px;margin-left:auto}
 .support>b{flex:1 1 0;min-width:0;line-height:1.3}@media(max-width:700px){.support>span{width:100%;margin:0}.support .btn{flex:1}}
+.ed-body section.support{display:flex}
