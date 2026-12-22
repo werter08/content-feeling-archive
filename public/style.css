@@ -1290,3 +1290,21 @@ body.scrolled .top{background:var(--bg);-webkit-backdrop-filter:none;backdrop-fi
 .cdot{margin-right:0}
 .person-in{justify-items:stretch;justify-content:stretch}
 .trio{width:100%}
+/* ---------- windows and leftovers of the old look ---------- */
+button:not([class]),button.primary,button.ghost,button.danger,button.sm,.btn,.sm-file,.sel-ser,.sel-del{border-radius:999px}
+.sm-file{border:1px solid var(--line);background:var(--panel);min-height:44px}
+.ed-avg[hidden]{display:none}
+@media(min-width:701px){
+  #importer,#kinds,#mkSeries,#seedPicker{height:fit-content}
+  #kinds{width:min(680px,calc(100vw - 32px))}
+}
+#mkSeries .ed-body{gap:16px}
+#mkNames{margin:0}#mkNames:empty{display:none}
+.ed-foot>.primary:last-child{margin-left:auto}
+.ed-head h2 .info-w{margin-left:8px}
+.empty{gap:20px}
+.seed-card .cinfo{margin-top:2px}
+.seed-card .ring.in{width:32px;height:32px}.seed-card .ring.in b{font-size:12px}
+@media(max-width:700px){.pub-bar{justify-content:flex-start}.pub-bar #pubText{flex-basis:100%}.pub-bar #pubMine{margin-left:auto}}
+.wall{grid-auto-rows:max-content}
+@media(max-width:700px){.wall .poster{padding:8px}.wall .ptitle{font-size:9px;hyphens:none}}

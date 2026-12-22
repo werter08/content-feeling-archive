@@ -15,6 +15,7 @@ import { bestMatch, exactTitle, wikiQueue, autoPoster, configurePosters, display
 import { findWork, getCycle, ownSeriesName, workCovers, queue as fantlabQueue } from './fantlab.js';
 import { RATING_TTL, findRatings, ratingKey } from './ratings.js';
 import { SERIAL, seriesSystem, SERIES_TTL, findBook, parseSeries, parseSeriesField, seriesKey, seriesPrompt, draftSeries, matchSeries, seriesField } from './series.js';
+import { openSheet } from './sheet.js';
 import { applyStatic, captureStatic, getLang, locale, plural, setLang, t } from './i18n.js';
 import { ERAS, MOODS, PLANNED, SERIES_FILTERS, fitsSeriesFilter, seriesIds, buildRecPrompt, parseRecs, recSystem, recToValues, tasteEntries } from './recs.js';
 import { MAP_SYSTEM, analyze, applyMapping, importList, mapPrompt, parseMapAnswer } from './smartimport.js';
@@ -606,12 +607,6 @@ const detailCover = () => $('dBody').querySelector('.sw-slide.cur .d-poster') ||
 const inView = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
 
 /** Focus goes to the window itself, so no button lights up before the keyboard is used. */
-function openSheet(d) {
-  d.tabIndex = -1;
-  d.showModal();
-  d.focus({ preventScroll: true });
-}
-
 function openDetail(id, from = null) {
   landCover?.();
   const start = from && canFly() && inView(from) ? from.getBoundingClientRect() : null;
@@ -1192,7 +1187,11 @@ async function lookupPoster(manual) {
   }
 }
 
-function updateAvg() { $('edAvg').textContent = fmt1(average(cat(), state.draft)); }
+function updateAvg() {
+  const a = average(cat(), state.draft);
+  $('edAvg').textContent = fmt1(a);
+  $('edAvg').parentElement.hidden = a == null;
+}
 
 function openEditor(entry, preset) {
   const c = cat();
@@ -1423,7 +1422,7 @@ function openMakeSeries() {
   for (const e of state.entries[mk.cat]) { const s = parseSeriesField(e.values.series); if (s) names.set(s.name.toLowerCase(), s.name); }
   $('mkNames').innerHTML = [...names.values()].slice(0, 8).map((n) => `<button type="button" class="chip" data-mk-name="${esc(n)}">${esc(n)}</button>`).join('');
   renderMakeSeries();
-  $('mkSeries').showModal();
+  openSheet($('mkSeries'));
   if (!d.name) { $('mkName').focus(); }
   suggestSeries(books, !d.name);
 }
@@ -1578,10 +1577,10 @@ function openSeedPicker() {
   const entries = (state.entries[state.cat] || []).filter((e) => !isPlanned(e)).map((e) => withAvg(cat(), e))
     .sort((a, b) => (Number(b.values.overall) || 0) - (Number(a.values.overall) || 0));
   $('seedGrid').innerHTML = entries.map((e) => `<button type="button" class="card seed-card" data-seed="${esc(e.id)}" aria-pressed="${f.seeds.includes(e.id)}">
-    ${posterHTML(e.values, { extra: `<span class="seed-check">${icon('check')}</span>` })}<span class="ctitle">${esc(showTitle(e.values))}</span></button>`).join('');
+    ${posterHTML(e.values, { ring: false, extra: `<span class="seed-check">${icon('check')}</span>` })}${underCover(showTitle(e.values), '', '', e.values.overall)}</button>`).join('');
   applyVars($('seedGrid'));
   $('seedCount').textContent = t('Выбрано: {n} из 5', { n: f.seeds.length });
-  $('seedPicker').showModal();
+  openSheet($('seedPicker'));
 }
 
 // Bumped when poster matching improves: cached picks get their posters looked up again.
@@ -1832,7 +1831,7 @@ async function sortKinds() {
     applyVars($('kindList'));
     kindSummary();
     $('kindSave').disabled = false;
-    $('kinds').showModal();
+    openSheet($('kinds'));
   } catch (err) {
     $('postersMsg').textContent = aiError(err);
   } finally {
@@ -2153,7 +2152,7 @@ function openImporter() {
   $('impFoot').hidden = true;
   $('impText').value = '';
   $('impFile').value = '';
-  $('importer').showModal();
+  openSheet($('importer'));
   $('impText').focus();
 }
 
@@ -2267,7 +2266,7 @@ function openReadEra() {
   $('reFile').value = '';
   $('reSearch').value = '';
   $('reDropMsg').textContent = t('или перетащи его сюда');
-  $('readera').showModal();
+  openSheet($('readera'));
 }
 
 async function loadReadEra(file) {
@@ -3265,7 +3264,7 @@ addEventListener('pagehide', () => { if (state.pendingDelete) commitDelete(); ke
 // Decorative poster wall for the sign-in screen (genre words, not data).
 function renderWall() {
   const words = ['драма', 'фэнтези', 'нуар', 'roguelike', 'комедия', 'триллер', 'аниме', 'детектив', 'хоррор', 'метроидвания', 'роман', 'sci-fi'];
-  $('wall').innerHTML = words.map((w, i) => `<div class="poster" data-hue="${(i * 47) % 360}"><span class="ptitle">${esc(t(w))}</span><span class="ring" data-p="${(5 + ((i * 3) % 6)) * 10}"><b>${5 + ((i * 3) % 6)}</b></span></div>`).join('');
+  $('wall').innerHTML = words.map((w, i) => `<div class="poster" data-hue="${(i * 47) % 360}"><span class="ptitle">${esc(t(w))}</span></div>`).join('');
   applyVars($('wall'));
 }
 

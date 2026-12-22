@@ -3,6 +3,7 @@
 import { getCatalog } from './catalogs.js';
 import { isFinished } from './progress.js';
 import { searchEntries } from './search.js';
+import { openSheet } from './sheet.js';
 import { t } from './i18n.js';
 
 export const MAX_ITEMS = 300;
@@ -177,7 +178,7 @@ export function createLists(ctx) {
     ui.refs = cleanRefs(refs);
     if (!ui.refs.length) return;
     $('ldTitle').textContent = ui.refs.length > 1 ? t('В список: {n}', { n: ui.refs.length }) : t('В список');
-    $('listDlg').showModal();
+    openSheet($('listDlg'));
     renderPicker();
   }
   $('listDlg').addEventListener('click', (e) => { if (e.target === $('listDlg') || e.target.closest('#ldClose')) $('listDlg').close(); });

@@ -1,6 +1,7 @@
 // People page: open archives of other users, with likes. Rendering only;
 // app.js passes its helpers in ctx, access is enforced by firestore.rules.
 import { CATALOGS } from './catalogs.js';
+import { openSheet } from './sheet.js';
 import { t } from './i18n.js';
 import { cardPoster } from './share.js';
 
@@ -63,7 +64,7 @@ export function createPersonDialog(ctx) {
       toast(t('Жалоба отправлена'), () => block(who, true), t('Заблокировать'));
     } catch (e) { b.disabled = false; toast(t('Ошибка: {e}', { e: e.message })); }
   });
-  return { open(person) { p = person; reason = ''; render(); $('personDlg').showModal(); }, block };
+  return { open(person) { p = person; reason = ''; render(); openSheet($('personDlg')); }, block };
 }
 
 export function createPeople(ctx) {
