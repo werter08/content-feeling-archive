@@ -2672,7 +2672,7 @@ async function startPublic(hh, user) {
   $('pubBar').hidden = false;
   const who = [found.profile.name, found.profile.handle && `@${found.profile.handle}`].filter(Boolean).join(' · ');
   $('pubText').textContent = [who || t('Чужой архив'), t('только просмотр')].join(' · ');
-  $('pubMore').hidden = !user || found.uid === user.uid;
+  $('pubMore').hidden = !user || found.uid === user.uid || !!found.card?.moc;
   if (user && hh.handle) fb.getCard(found.uid).then((c) => { if (state.pub?.uid === found.uid) { state.pub.card = c; renderPubLike(); } });
   $('pubMine').textContent = user ? t('Мой архив') : t('Войти');
   watchAll(found.uid);

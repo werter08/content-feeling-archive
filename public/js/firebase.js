@@ -14,6 +14,13 @@ const [{ initializeApp }, authM, fsM, cfg] = await Promise.all([
   import('../firebase-config.js'),
 ]);
 const { firebaseConfig, appCheckSiteKey, aiModel } = cfg;
+
+// Made-up people (moc.js), loaded only when needed. Likes for them stay on this device.
+const MOC = './moc.js';
+const moc = () => import(MOC);
+const isMoc = (uid) => String(uid || '').startsWith('moc-');
+const mocLikes = () => { try { return JSON.parse(localStorage.getItem('mocLikes')) || []; } catch { return []; } };
+const mocLiked = (card) => { const liked = mocLikes().includes(card.uid); return { ...card, liked, likes: liked ? 1 : 0 }; };
 // Optional free OMDb key for IMDb ratings (omdbapi.com). Public by nature, like the web config.
 export const omdbKey = typeof cfg.omdbKey === 'string' ? cfg.omdbKey : '';
 
@@ -70,6 +77,7 @@ export const signOut = () => authM.signOut(auth);
 
 /** Live subscription; returns the unsubscribe function. */
 export function watchEntries(cat, onData, onError, ownerUid) {
+  if (isMoc(ownerUid)) { moc().then((m) => onData(m.mocPerson(ownerUid)?.entries[cat] || []), onError); return () => {}; }
   return fsM.onSnapshot(entriesCol(cat, ownerUid), (qs) => onData(qs.docs.map(toEntry)), onError);
 }
 
@@ -105,6 +113,7 @@ export async function claimHandle(handle, oldHandle) {
 
 /** Public lookup: @handle -> { uid, profile } when that archive is open, else null. */
 export async function resolvePublic(handle) {
+  if (handle.endsWith('-moc')) return (await moc()).mocByHandle(handle);
   if (!HANDLE_RE.test(handle)) return null;
   const h = await fsM.getDoc(fsM.doc(db, 'handles', handle));
   if (!h.exists()) return null;
@@ -196,16 +205,20 @@ export async function listPeople(sort, after, prime = '') {
   // While Google is still building the category index, filter the plain list here.
   const snap = await page(prime).catch((e) => { if (!prime || e.code !== 'failed-precondition') throw e; return page(''); });
   const docs = prime ? snap.docs.filter((d) => d.data().prime === prime) : snap.docs;
-  return { items: await Promise.all(docs.map(withLike)), next: snap.docs.length === PEOPLE ? snap.docs.at(-1) : null };
+  const next = snap.docs.length === PEOPLE ? snap.docs.at(-1) : null;
+  const extra = next ? [] : (await moc()).mocCards(prime).map(mocLiked); // after the real people
+  return { items: [...await Promise.all(docs.map(withLike)), ...extra], next };
 }
 
 /** The card of one listed archive, or null. */
 export async function getCard(uid) {
+  if (isMoc(uid)) { const p = (await moc()).mocPerson(uid); return p && mocLiked(p.card); }
   const snap = await fsM.getDoc(cardRef(uid)).catch(() => null);
   return snap?.exists() && snap.data().listed ? withLike(snap) : null;
 }
 
 export function setLike(uid, on) {
+  if (isMoc(uid)) { localStorage.setItem('mocLikes', JSON.stringify([...mocLikes().filter((x) => x !== uid), ...(on ? [uid] : [])])); return Promise.resolve(); }
   const b = fsM.writeBatch(db);
   if (on) b.set(likeRef(uid), { at: fsM.serverTimestamp() }); else b.delete(likeRef(uid));
   b.update(cardRef(uid), { likes: fsM.increment(on ? 1 : -1) });
@@ -316,6 +329,7 @@ const quoteDoc = (q, src) => {
 };
 
 export function watchQuotes(cat, id, onData, onError, ownerUid) {
+  if (isMoc(ownerUid)) { setTimeout(() => onData([])); return () => {}; }
   return fsM.onSnapshot(quotesCol(cat, id, ownerUid), (snap) => {
     const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     // Book order for imported quotes, then the ones added by hand, oldest first.

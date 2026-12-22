@@ -779,3 +779,22 @@ test('prime catalog: comes first, and auto means the one with most finished entr
   assert.deepEqual(counts, { books: 2 });
   assert.equal(primeOf('', counts), 'books');
 });
+
+test('made-up people: every entry is valid, counts and prime match, names cannot clash with real ones', async () => {
+  const { mocCards, mocPerson, mocByHandle } = await import('../public/js/moc.js');
+  const cards = mocCards();
+  assert.equal(cards.length, 8);
+  for (const c of CATALOGS) assert.equal(mocCards(c.id).length, 2, c.id);
+  for (const card of cards) {
+    assert.match(card.name, / moc$/);
+    assert.doesNotMatch(card.handle, /^[a-z0-9_]{3,24}$/);
+    const p = mocPerson(card.uid);
+    assert.equal(mocByHandle(card.handle), p);
+    for (const [cat, list] of Object.entries(p.entries)) for (const e of list) {
+      const v = normalize(getCatalog(cat), e.values);
+      for (const [k, x] of Object.entries(e.values)) assert.equal(String(v[k]), String(x), `${card.name} ${e.values.title} ${k}`);
+      if (e.values.status === 'в планах') assert.equal(e.values.overall, undefined);
+    }
+    assert.equal(Math.max(...Object.values(card.counts)), card.counts[card.prime], `${card.name}: prime is the fullest`);
+  }
+});

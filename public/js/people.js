@@ -134,7 +134,7 @@ export function createPeople(ctx) {
         <span class="person-n">${counts.join('<i>·</i>') || t('Пока пусто')}</span>
       </a>
       <div class="person-f">${prime ? `<button type="button" class="prime" data-cat-c="${prime.id}" data-prime="${prime.id}" title="${esc(t('Prime-категория'))}">${esc(cTitle(prime))}</button>` : '<span></span>'}
-        ${own ? '' : `<button type="button" class="icon-btn person-more" data-more="${esc(p.uid)}" aria-label="${esc(t('Пожаловаться или заблокировать'))}" title="${esc(t('Пожаловаться или заблокировать'))}">${icon('more')}</button>`}${likeHTML(ctx, p.uid, p.likes, p.liked, own)}</div></li>`;
+        ${own || p.moc ? '' : `<button type="button" class="icon-btn person-more" data-more="${esc(p.uid)}" aria-label="${esc(t('Пожаловаться или заблокировать'))}" title="${esc(t('Пожаловаться или заблокировать'))}">${icon('more')}</button>`}${likeHTML(ctx, p.uid, p.likes, p.liked, own)}</div></li>`;
   }
 
   function render() {
