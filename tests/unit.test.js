@@ -887,7 +887,7 @@ test('tour before sign-in: valid entries, a pick from liked genres, choices kept
   const { hasEN } = await import('../public/js/i18n.js');
   const w = await import('../public/js/welcome.js');
   const { WORKS } = await import('../public/js/works.js');
-  for (const q of ['Что из этого ты смотрел?', 'Что из этого ты читал?', 'Во что из этого ты играл?']) assert.ok(hasEN(q), q);
+  for (const q of ['Найти следующий фильм', 'Найти следующую книгу', 'Найти следующий сериал', 'Найти следующую игру', 'Что из этого ты смотрел?', 'Что из этого ты читал?', 'Во что из этого ты играл?']) assert.ok(hasEN(q), q);
   for (const c of CATALOGS) {
     const keys = w.worksOf(c.id);
     assert.ok(keys.length >= 10, c.id);

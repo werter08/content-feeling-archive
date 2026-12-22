@@ -1421,3 +1421,20 @@ button.w-pick{position:relative;display:block;padding:0;border:0;background:none
   @keyframes w-stamp{from{opacity:0;transform:scale(2.6) rotate(-24deg)}}
   @keyframes w-land{from{opacity:0;transform:translateY(-60px) rotate(-8deg)}}
 }
+
+/* ---------- top bar: "For you" always stands out, "People" comes second; a light fill marks the open page ---------- */
+#recsNav{background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 78%,#fff),var(--accent));color:var(--accent-ink);font-weight:700;box-shadow:0 4px 18px color-mix(in srgb,var(--accent) 38%,transparent)}
+#recsNav:hover{filter:brightness(1.08)}
+#peopleBtn{border:1.5px solid color-mix(in srgb,var(--accent) 60%,var(--line));font-weight:600}
+#peopleBtn .ic{display:block;width:18px;height:18px}
+#recsNav[aria-pressed=true],#meBtn[aria-pressed=true],#peopleBtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:none}
+@media(min-width:701px) and (max-width:1080px){#recsNav,#peopleBtn{width:auto;padding:0 13px}#recsNav span,#peopleBtn span{display:inline}}
+.recs-intro{gap:22px}
+.rec-find{min-height:64px;padding:0 38px;font-size:20px}
+@media(max-width:700px){#account{gap:5px}.rec-find{width:100%;padding:0 16px;font-size:18px}}
+@media(max-width:1080px){.logo span{display:none}}
+@media(max-width:380px){#account{gap:2px}.nav-btn{min-width:48px;padding:0 4px}.logo{font-size:15px}}
+@media(max-width:700px){
+  .recs-intro{padding:26px 18px;gap:16px}.recs-intro .orb{display:none}
+  :has(>#recsBtn[hidden])>.info-w{display:none}
+}

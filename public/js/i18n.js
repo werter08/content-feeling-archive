@@ -287,6 +287,10 @@ const EN = {
 Object.assign(EN, {
   'Мой архив': 'My archive',
   'Попробовать': 'Try it now',
+  'Найти следующий фильм': 'Find my next film',
+  'Найти следующую книгу': 'Find my next book',
+  'Найти следующий сериал': 'Find my next series',
+  'Найти следующую игру': 'Find my next game',
   'Не удалось сохранить: {e}': 'Could not save: {e}',
   'Дальше': 'Next',
   'Дальше · {n} из {m}': 'Next · {n} of {m}',

@@ -1656,6 +1656,7 @@ async function refreshRecPosters(catId) {
   if (state.cat === catId && state.view === 'recs') renderRecs();
 }
 
+const FIND_NEXT = { films: 'Найти следующий фильм', books: 'Найти следующую книгу', series: 'Найти следующий сериал', games: 'Найти следующую игру' };
 function renderRecs() {
   const c = cat();
   renderMoodChips();
@@ -1665,6 +1666,7 @@ function renderRecs() {
   $('recsBtn').disabled = state.recsLoading || !taste.length;
   if (!state.recs[c.id]) { state.recs[c.id] = store.get(recsKey(), null); refreshRecPosters(c.id); }
   const r = state.recs[c.id];
+  $('recsBtn').hidden = !state.recsLoading && !r?.items?.length; // the big button below does it
   if (state.recsLoading) return; // skeleton already shown
   if (!taste.length) {
     $('recsBody').innerHTML = `<div class="empty"><p class="big">${t('Сначала пара записей')}</p><button type="button" class="primary" data-act="to-archive">${t('Открыть архив')}</button></div>`;
@@ -1674,6 +1676,7 @@ function renderRecs() {
     $('recsBody').innerHTML = `<div class="recs-intro">
       <div class="orb" aria-hidden="true">${icon('spark', 'ic big')}</div>
       <p class="big">${t('Подборка под твой вкус')}</p>
+      <button type="button" class="primary big-btn glow rec-find" data-act="regen">${icon('spark')}${t(FIND_NEXT[c.id])}</button>
     </div>`;
     return;
   }
