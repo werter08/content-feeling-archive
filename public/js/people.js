@@ -3,7 +3,7 @@
 import { CATALOGS } from './catalogs.js';
 import { openSheet } from './sheet.js';
 import { t } from './i18n.js';
-import { cardPoster } from './share.js';
+import { cardPoster, primeFirst } from './share.js';
 
 export function likeHTML(ctx, uid, likes, liked, own = false) {
   const n = Math.max(0, Number(likes) || 0);
@@ -125,7 +125,7 @@ export function createPeople(ctx) {
   function cardHTML(p) {
     const own = p.uid === ctx.fb().currentUser()?.uid;
     const top = Array.isArray(p.top) ? p.top.slice(0, 5) : [];
-    const counts = CATALOGS.filter((c) => p.counts?.[c.id] > 0).map((c) => `${esc(cTitle(c))} <b>${Number(p.counts[c.id])}</b>`);
+    const counts = primeFirst(CATALOGS, p.prime).filter((c) => p.counts?.[c.id] > 0).map((c) => `${esc(cTitle(c))} <b>${Number(p.counts[c.id])}</b>`);
     const prime = CATALOGS.find((c) => c.id === p.prime);
     return `<li class="person">
       <a href="#@${encodeURIComponent(p.handle)}" class="person-in">

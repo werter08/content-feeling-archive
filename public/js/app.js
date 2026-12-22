@@ -7,7 +7,7 @@ import { PAGES, createMe } from './me.js';
 import { searchEntries } from './search.js';
 import { cleanGoals, cleanRefs, createLists, goalDone, goalOf, refOf } from './lists.js';
 import { createPeople, createPersonDialog, likeHTML, toggleLike } from './people.js';
-import { accessOf, buildCard, parseLink } from './share.js';
+import { accessOf, buildCard, parseLink, countsOf, primeFirst, primeOf } from './share.js';
 import { KIND_SYSTEM, kindPrompt, parseKinds, unsorted } from './bookkind.js';
 import { exportCSV, importCSV } from './csv.js';
 import { fill as aiFill } from './ai.js';
@@ -39,7 +39,7 @@ const store = {
 
 let fb; // firebase.js module, loaded at boot
 const state = {
-  cat: null,
+  cat: null, prime: '', autoCat: null, // autoCat: opened by default, not chosen
   view: 'archive',
   page: null, // year | taste | lists | quotes | people, instead of a catalog view
   status: '',
@@ -71,7 +71,31 @@ const otherTitle = (v) => {
 const cat = () => getCatalog(state.cat);
 const readOnly = () => !!state.pub;
 const hiddenCats = () => (state.pub ? state.pub.profile.hidden || [] : state.hidden);
-const visibleCats = () => { const v = CATALOGS.filter((c) => !hiddenCats().includes(c.id)); return v.length ? v : CATALOGS; };
+const visibleCats = () => { const v = CATALOGS.filter((c) => !hiddenCats().includes(c.id)); return primeFirst(v.length ? v : CATALOGS, state.prime); };
+/** The main catalog comes first and opens by default; "auto" is known once every catalog is loaded. */
+function updatePrime() {
+  const picked = (state.pub ? state.pub.profile.settings : state.settings)?.prime || '';
+  const ids = CATALOGS.map((c) => c.id).filter((id) => !hiddenCats().includes(id));
+  const loaded = ids.every((id) => state.entries[id]);
+  if (loaded) state.prime = primeOf(picked, countsOf(state.entries, hiddenCats()), hiddenCats());
+  else if (ids.includes(picked)) state.prime = picked;
+  else if (!state.pub) state.prime = store.get('prime', '');
+  if (loaded && !state.pub) store.set('prime', state.prime);
+}
+/** Opens the main catalog when the address names none. */
+function openDefault() {
+  updatePrime();
+  selectCat(visibleCats()[0].id, 'archive');
+  state.autoCat = state.cat;
+}
+/** The main catalog became known after the start: move there unless the person already went somewhere. */
+function followPrime() {
+  const was = state.prime;
+  updatePrime();
+  if (was === state.prime) return;
+  if (state.autoCat && state.autoCat === state.cat && !state.page && state.view === 'archive' && !state.select && !$('q').value && !document.querySelector('dialog[open]')) openDefault();
+  else renderTabs();
+}
 const isPlanned = (e) => e.values.status === PLANNED;
 let peopleCtx, personDlg, lists;
 let people; // open archives of others (people.js), created at boot
@@ -153,7 +177,7 @@ function selectCat(id, view = state.view) {
   $('readeraBtn').hidden = id !== 'books';
   $('kindBtn').hidden = id !== 'books';
   $('serBtn').hidden = !SERIAL[id];
-  store.set('cat', id);
+  state.autoCat = null;
   setView(view, true);
 }
 
@@ -2099,6 +2123,7 @@ function syncSettings() {
 }
 
 function applySettings() {
+  followPrime();
   setLang(state.settings.lang);
   configurePosters({ lang: state.settings.lang });
   applyStatic();
@@ -2584,8 +2609,7 @@ function showSnap() {
   state.entries = snap.entries;
   for (const id of ['app', 'tabs', 'account']) $(id).hidden = false;
   $('boot').hidden = true;
-  const saved = store.get('cat', null);
-  selectCat(h.c || (getCatalog(saved) ? saved : visibleCats()[0].id), 'archive');
+  if (h.c) { updatePrime(); selectCat(h.c, 'archive'); } else openDefault();
 }
 // A tap before Firebase is ready is kept and done right after.
 document.addEventListener('click', (e) => {
@@ -2605,6 +2629,7 @@ function watchAll(ownerUid) {
       state.entries[c.id] = entries;
       if (!ownerUid) saveSnap();
       if (same) { /* nothing to redraw */ } else if (state.page || c.id === state.cat) render(); else renderTabs();
+      followPrime();
       syncCard();
       warmPosters(entries);
     }, (err) => {
@@ -2652,7 +2677,8 @@ async function startPublic(hh, user) {
   $('pubMine').textContent = user ? t('Мой архив') : t('Войти');
   watchAll(found.uid);
   const h = parseHash();
-  selectCat(h.c || visibleCats()[0].id, 'archive');
+  state.prime = '';
+  if (h.c) { updatePrime(); selectCat(h.c, 'archive'); } else openDefault();
   navReady = true;
 }
 
@@ -2700,8 +2726,8 @@ function onUser(user) {
   state.unsub.push(fb.watchLists((l) => { state.lists = l; lists.render(); lists.renderPicker(); }, (e) => console.warn('lists', e)));
   watchAll();
   const h = parseHash();
-  const saved = store.get('cat', null);
-  if (!kept) selectCat(h.c || (getCatalog(saved) ? saved : visibleCats()[0].id), 'archive'); // a fresh start is always the archive
+  updatePrime();
+  if (!kept) { if (h.c) selectCat(h.c, 'archive'); else openDefault(); } // a fresh start is always the archive
   if (h.page) openPage(h.page, h.listId);
   navReady = true;
   state.blocks = null;

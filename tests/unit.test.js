@@ -766,3 +766,16 @@ test('index.html preloads every module, so nothing loads in a chain', async () =
   assert.equal(html, withPreloads(html), 'run: node scripts/stamp.mjs');
   assert.ok(modules().includes('js/firebase.js') && modules().includes('firebase-config.js') && modules().includes('js/i18n.js'));
 });
+
+test('prime catalog: comes first, and auto means the one with most finished entries', async () => {
+  const { countsOf, primeFirst, primeOf } = await import('../public/js/share.js');
+  const { CATALOGS } = await import('../public/js/catalogs.js');
+  const order = (p) => primeFirst(CATALOGS, p).map((c) => c.id);
+  assert.deepEqual(order('books'), ['books', 'films', 'series', 'games']);
+  assert.deepEqual(order('games'), ['games', 'films', 'books', 'series']);
+  assert.deepEqual(order(''), ['films', 'books', 'series', 'games']);
+  const done = { values: { title: 'a', status: 'дочитал' } }, plan = { values: { title: 'b', status: 'в планах' } };
+  const counts = countsOf({ films: [plan, plan, plan], books: [done, done], games: [done] }, ['games']);
+  assert.deepEqual(counts, { books: 2 });
+  assert.equal(primeOf('', counts), 'books');
+});

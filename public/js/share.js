@@ -34,16 +34,19 @@ export function primeOf(picked, counts, hidden = []) {
   return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
 }
 
+/** Finished entries per open catalog. */
+export function countsOf(entries, hidden = []) {
+  return Object.fromEntries(Object.entries(entries).filter(([id]) => !hidden.includes(id))
+    .map(([id, list]) => [id, list.filter((e) => isFinished(e.values)).length]).filter(([, n]) => n));
+}
+
+/** Catalogs with the prime one first, the rest in their usual order. */
+export const primeFirst = (cats, prime) => [...cats].sort((a, b) => (b.id === prime) - (a.id === prime));
+
 /** What strangers see on the people page: name, counts and the favourites or up to 4 best titles. No scores, notes or dates. */
 export function buildCard(profile, entries, hidden = [], pins = [], prime = '') {
-  const counts = {};
-  const best = [];
-  for (const [id, list] of Object.entries(entries)) {
-    if (hidden.includes(id)) continue;
-    const done = list.filter((e) => isFinished(e.values));
-    if (done.length) counts[id] = done.length;
-    best.push(...done.filter((e) => Number(e.values.overall) > 0));
-  }
+  const counts = countsOf(entries, hidden);
+  const best = Object.keys(counts).flatMap((id) => entries[id].filter((e) => isFinished(e.values) && Number(e.values.overall) > 0));
   const pinned = pins.map((r) => { const [c, id] = r.split(':'); return hidden.includes(c) ? null : (entries[c] || []).find((e) => e.id === id); }).filter(Boolean).slice(0, 5)
     .map((e) => ({ title: e.values.title.slice(0, 200), poster: cardPoster(e.values.poster) }));
   const top = pinned.length ? pinned : best.map((e) => ({ s: Number(e.values.overall), title: e.values.title.slice(0, 200), poster: cardPoster(e.values.poster) }))
