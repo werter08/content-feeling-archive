@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 // Firestore rules tests. Need the emulator (Java): npm run test:rules
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
@@ -185,7 +186,7 @@ test('link key: owner only, long enough; access and public must agree', async ()
 
 // ---------- people page ----------
 const card = (d = {}) => ({ listed: true, likes: 0, name: 'Алиса', handle: 'alice_k', counts: { films: 3 }, top: [{ title: 'Дюна', poster: '' }], listedAt: serverTimestamp(), updatedAt: serverTimestamp(), ...d });
-const blank = { listed: false, name: '', handle: '', counts: {}, top: [] };
+const blank = { listed: false, name: '', handle: '', prime: '', counts: {}, top: [] };
 async function list(d) {
   const db = as('alice');
   await setDoc(doc(db, 'handles/alice_k'), { uid: 'alice' }).catch(() => {});
@@ -337,4 +338,19 @@ test('card: up to five favourites', async () => {
   const top = (n) => updateDoc(doc(as('alice'), 'directory/alice'), { top: Array(n).fill({ title: 'A', poster: '' }), updatedAt: serverTimestamp() });
   await assertSucceeds(top(5));
   await assertFails(top(6));
+});
+
+test('prime category: known catalogs only, people can filter by it, cleared with the card', async () => {
+  await assertSucceeds(list({ prime: 'books' }));
+  const ref = doc(as('alice'), 'directory/alice');
+  await assertFails(updateDoc(ref, { prime: 'evil', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(as('bob'), 'directory/alice'), { prime: 'films' }));
+  const q = (p) => getDocs(query(collection(as('bob'), 'directory'), where('listed', '==', true), where('prime', '==', p), orderBy('likes', 'desc'), limit(24)));
+  assert.equal((await assertSucceeds(q('books'))).size, 1);
+  assert.equal((await assertSucceeds(q('films'))).size, 0);
+  const db = as('alice');
+  const b = writeBatch(db);
+  b.set(doc(db, 'users/alice'), { access: 'closed', public: false, updatedAt: serverTimestamp() }, { merge: true });
+  b.update(doc(db, 'directory/alice'), { listed: false, name: '', handle: '', counts: {}, top: [], updatedAt: serverTimestamp() }); // prime left behind
+  await assertFails(b.commit());
 });

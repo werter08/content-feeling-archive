@@ -54,7 +54,7 @@ export function createLists(ctx) {
   };
   const shown = (l) => l.items.map(find).filter(Boolean);
   const mini = (e) => posterHTML(e.values, { cls: 'mini', ring: false });
-  const fan = (rows) => `<span class="fan">${rows.map((x) => mini(x.e)).join('') || `<span class="fan-0">${icon('list')}</span>`}</span>`;
+  const trio = (rows) => `<span class="trio">${[0, 1, 2].map((i) => (rows[i] ? mini(rows[i].e) : '<i class="slot"></i>')).join('')}</span>`;
 
   function newForm(ph = t('Новый список')) {
     return `<form class="ls-new" data-ls-form="new"><input type="text" maxlength="60" placeholder="${esc(ph)}" aria-label="${esc(t('Название списка'))}" autocomplete="off"><button type="submit" class="sm primary">${t('Создать')}</button></form>`;
@@ -62,10 +62,11 @@ export function createLists(ctx) {
 
   function overviewHTML() {
     const pins = (state.settings.pins || []).map(find).filter(Boolean);
-    return `<section class="ls-pins"><h2>${t('Избранное')} <small>${pins.length} / ${MAX_PINS}</small>${info(t('Эти обложки видны на твоей карточке в «Людях», если архив открыт всем. Отметь звёздочкой в карточке записи.'))}</h2>
-        ${pins.length ? `<div class="pins">${pins.map((x) => `<div class="pin"><button type="button" class="pin-go" data-go="${esc(x.ref)}" aria-label="${esc(showTitle(x.e.values))}">${posterHTML(x.e.values, { ring: false })}</button><button type="button" class="icon-btn" data-ls="unpin" data-ref="${esc(x.ref)}" aria-label="${esc(t('Убрать из избранного'))}">${icon('x')}</button></div>`).join('')}</div>` : `<p class="muted">${t('Пока пусто')}</p>`}</section>
-      <section class="me-sec"><h2>${t('Мои списки')}</h2>${newForm(lists().length ? undefined : t('Например, «Топ-10»'))}
-        <ul class="people ls-grid">${lists().map((l) => { const rows = shown(l); return `<li class="person"><button type="button" class="person-in" data-ls="open" data-id="${esc(l.id)}">${fan(rows.slice(0, 4))}<span class="person-t"><b>${esc(l.name)}</b><small>${esc(t('Записей: {n}', { n: rows.length }))}</small></span></button></li>`; }).join('')}</ul></section>`;
+    return `<section class="panel ls-pins"><h2>${t('Избранное')} <small>${pins.length} / ${MAX_PINS}</small>${info(t('Эти обложки видны на твоей карточке в «Людях», если архив открыт всем. Отметь звёздочкой в карточке записи.'))}</h2>
+        <div class="pins">${Array.from({ length: MAX_PINS }, (_, i) => pins[i]).map((x) => (x ? `<div class="pin"><button type="button" class="pin-go" data-go="${esc(x.ref)}" aria-label="${esc(showTitle(x.e.values))}">${posterHTML(x.e.values, { ring: false })}</button><button type="button" class="icon-btn" data-ls="unpin" data-ref="${esc(x.ref)}" aria-label="${esc(t('Убрать из избранного'))}">${icon('x')}</button></div>` : `<i class="slot">${icon('star')}</i>`)).join('')}</div></section>
+      <section class="me-sec"><h2>${t('Мои списки')}</h2>
+        <ul class="people ls-grid">${lists().map((l) => { const rows = shown(l); return `<li class="person"><button type="button" class="person-in" data-ls="open" data-id="${esc(l.id)}">${trio(rows)}<span class="person-t"><b>${esc(l.name)}</b><small>${esc(t('Записей: {n}', { n: rows.length }))}</small></span></button></li>`; }).join('')}
+          <li class="ls-tile">${icon('plus')}<b>${t('Новый список')}</b>${newForm(t('Например, «Топ-10»'))}</li></ul></section>`;
   }
 
   function foundHTML(l) {

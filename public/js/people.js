@@ -68,7 +68,7 @@ export function createPersonDialog(ctx) {
 
 export function createPeople(ctx) {
   const { $, esc, icon, posterHTML, cTitle, applyVars, state } = ctx;
-  const ui = { sort: 'likes', items: null, next: null, err: '', loading: false, job: 0, admin: false, desk: null };
+  const ui = { sort: 'likes', prime: '', items: null, next: null, err: '', loading: false, job: 0, admin: false, desk: null };
   const hiddenByMe = () => new Set((state.blocks || []).map((b) => b.uid));
 
   async function load(more = false) {
@@ -80,7 +80,7 @@ export function createPeople(ctx) {
     try {
       if (!state.blocks) state.blocks = await ctx.fb().listBlocks().catch(() => null);
       if (!more) loadDesk();
-      const r = await ctx.fb().listPeople(ui.sort, more ? ui.next : null);
+      const r = await ctx.fb().listPeople(ui.sort, more ? ui.next : null, ui.prime);
       if (job !== ui.job) return;
       const have = new Set((ui.items || []).map((p) => p.uid));
       ui.items = [...(ui.items || []), ...r.items.filter((p) => !have.has(p.uid))];
@@ -125,12 +125,15 @@ export function createPeople(ctx) {
     const own = p.uid === ctx.fb().currentUser()?.uid;
     const top = Array.isArray(p.top) ? p.top.slice(0, 5) : [];
     const counts = CATALOGS.filter((c) => p.counts?.[c.id] > 0).map((c) => `${esc(cTitle(c))} <b>${Number(p.counts[c.id])}</b>`);
+    const prime = CATALOGS.find((c) => c.id === p.prime);
     return `<li class="person">
       <a href="#@${encodeURIComponent(p.handle)}" class="person-in">
-        <span class="fan">${top.map((x) => posterHTML({ title: String(x.title), poster: cardPoster(String(x.poster)) }, { cls: 'mini', ring: false })).join('') || `<span class="fan-0">${icon('people')}</span>`}</span>
+        <span class="trio">${[0, 1, 2].map((i) => (top[i] ? posterHTML({ title: String(top[i].title), poster: cardPoster(String(top[i].poster)) }, { cls: 'mini', ring: false }) : '<i class="slot"></i>')).join('')}</span>
         <span class="person-t"><b>${esc(p.name || `@${p.handle}`)}</b><small>${[p.name && `@${esc(p.handle)}`, own && t('это ты')].filter(Boolean).join(' · ')}</small></span>
         <span class="person-n">${counts.join('<i>·</i>') || t('Пока пусто')}</span>
-      </a>${own ? '' : `<button type="button" class="icon-btn person-more" data-more="${esc(p.uid)}" aria-label="${esc(t('Пожаловаться или заблокировать'))}" title="${esc(t('Пожаловаться или заблокировать'))}">${icon('more')}</button>`}${likeHTML(ctx, p.uid, p.likes, p.liked, own)}</li>`;
+      </a>
+      <div class="person-f">${prime ? `<button type="button" class="prime" data-cat-c="${prime.id}" data-prime="${prime.id}" title="${esc(t('Prime-категория'))}">${esc(cTitle(prime))}</button>` : '<span></span>'}
+        ${own ? '' : `<button type="button" class="icon-btn person-more" data-more="${esc(p.uid)}" aria-label="${esc(t('Пожаловаться или заблокировать'))}" title="${esc(t('Пожаловаться или заблокировать'))}">${icon('more')}</button>`}${likeHTML(ctx, p.uid, p.likes, p.liked, own)}</div></li>`;
   }
 
   function render() {
@@ -141,11 +144,12 @@ export function createPeople(ctx) {
     const items = ui.items?.filter((p) => !gone.has(p.uid));
     const focus = document.activeElement?.closest?.('#people [data-like]')?.dataset.like;
     $('people').innerHTML = `<div class="people-head"><div class="seg" role="tablist" aria-label="${esc(t('Сортировка'))}">${seg}</div>
+        <div class="chips" role="group" aria-label="${esc(t('Prime-категория'))}">${[{ id: '' }, ...CATALOGS].map((c) => `<button type="button" class="chip" data-cat-c="${c.id}" data-prime="${c.id}" aria-pressed="${ui.prime === c.id}">${c.id ? `<i class="cdot"></i>${esc(cTitle(c))}` : t('Все')}</button>`).join('')}</div>
         ${listed ? '' : `<button type="button" class="sm" data-people="join">${icon('people')}${t('Показать мой архив')}</button>`}</div>
       ${ui.err ? `<p class="err">${esc(t('Не удалось загрузить: {e}', { e: ui.err }))}</p>` : ''}
       ${deskHTML()}
       ${items?.length ? `<ul class="people">${items.map(cardHTML).join('')}</ul>` : ''}
-      ${items && !items.length && !ui.err ? `<div class="empty"><p class="big">${t('Пока никто не открыл архив')}</p></div>` : ''}
+      ${items && !items.length && !ui.err ? `<div class="empty"><p class="big">${ui.prime ? t('В этой категории пока никого') : t('Пока никто не открыл архив')}</p>${ui.prime ? `<button type="button" data-prime="">${t('Показать всех')}</button>` : ''}</div>` : ''}
       ${ui.loading ? `<p class="muted">${t('Загрузка…')}</p>` : ui.next ? `<button type="button" data-people="more">${t('Показать ещё')}</button>` : ''}`;
     applyVars($('people'));
     if (focus) $('people').querySelector(`[data-like="${CSS.escape(focus)}"]`)?.focus();
@@ -158,6 +162,12 @@ export function createPeople(ctx) {
     if (m) { ctx.person().open(ui.items.find((x) => x.uid === m.dataset.more)); return; }
     const k = ev.target.closest('[data-desk]');
     if (k) { deskAct(k); return; }
+    const c = ev.target.closest('[data-prime]');
+    if (c) {
+      if (c.dataset.prime !== ui.prime) { ui.prime = c.dataset.prime; load(); }
+      $('people').querySelector(`.chip[data-prime="${ui.prime}"]`)?.focus();
+      return;
+    }
     const s = ev.target.closest('[data-psort]');
     if (s && s.dataset.psort !== ui.sort) { ui.sort = s.dataset.psort; load(); return; }
     const b = ev.target.closest('[data-people]');

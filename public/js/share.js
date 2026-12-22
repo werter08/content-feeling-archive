@@ -1,5 +1,6 @@
 // Sharing an archive: secret links and the public card shown on the people page.
 // Pure helpers; access itself is enforced by firestore.rules.
+import { getCatalog } from './catalogs.js';
 import { isFinished } from './progress.js';
 
 export const KEY_RE = /^[A-Za-z0-9_-]{32}$/;
@@ -27,8 +28,14 @@ export function cardPoster(url) {
   } catch { return ''; }
 }
 
+/** Main catalog of a person: the one picked in settings, else the fullest. Never a hidden one. */
+export function primeOf(picked, counts, hidden = []) {
+  if (getCatalog(picked) && !hidden.includes(picked)) return picked;
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+}
+
 /** What strangers see on the people page: name, counts and the favourites or up to 4 best titles. No scores, notes or dates. */
-export function buildCard(profile, entries, hidden = [], pins = []) {
+export function buildCard(profile, entries, hidden = [], pins = [], prime = '') {
   const counts = {};
   const best = [];
   for (const [id, list] of Object.entries(entries)) {
@@ -41,5 +48,5 @@ export function buildCard(profile, entries, hidden = [], pins = []) {
     .map((e) => ({ title: e.values.title.slice(0, 200), poster: cardPoster(e.values.poster) }));
   const top = pinned.length ? pinned : best.map((e) => ({ s: Number(e.values.overall), title: e.values.title.slice(0, 200), poster: cardPoster(e.values.poster) }))
     .sort((a, b) => !!b.poster - !!a.poster || b.s - a.s || a.title.localeCompare(b.title)).slice(0, 4).map(({ title, poster }) => ({ title, poster }));
-  return { name: String(profile.name || '').slice(0, 60), handle: profile.handle || '', counts, top };
+  return { name: String(profile.name || '').slice(0, 60), handle: profile.handle || '', prime: primeOf(prime, counts, hidden), counts, top };
 }

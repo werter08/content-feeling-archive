@@ -698,7 +698,15 @@ test('sharing: keys, links and what the public card reveals', async () => {
   for (const bad of ['http://covers.openlibrary.org/x', 'https://evil.example/log.png', 'https://notfantlab.ru/x', '']) assert.equal(cardPoster(bad), '');
   const e = (title, v) => ({ id: title, values: { title, status: 'дочитал', notes: 'СЕКРЕТ', date: '2026-01-01', ...v } });
   const card = buildCard({ name: 'Аня', handle: 'anya' }, { books: [e('A', { overall: 9, poster: 'https://evil.example/a.png' }), e('B', { overall: 7, poster: ok }), e('P', { status: 'в планах' })], films: [e('Скрытый', { overall: 10 })] }, ['films']);
-  assert.deepEqual(card, { name: 'Аня', handle: 'anya', counts: { books: 2 }, top: [{ title: 'B', poster: ok }, { title: 'A', poster: '' }] });
+  assert.deepEqual(card, { name: 'Аня', handle: 'anya', prime: 'books', counts: { books: 2 }, top: [{ title: 'B', poster: ok }, { title: 'A', poster: '' }] });
+});
+
+test('prime category: the picked one, else the fullest, never a hidden one', async () => {
+  const { primeOf } = await import('../public/js/share.js');
+  assert.equal(primeOf('games', { films: 9, games: 1 }), 'games');
+  assert.equal(primeOf('', { films: 2, books: 5 }), 'books');
+  assert.equal(primeOf('games', { films: 2 }, ['games']), 'films');
+  assert.equal(primeOf('evil', {}), '');
 });
 
 test('search: exact first, then wrong layout and typos, never unrelated', async () => {

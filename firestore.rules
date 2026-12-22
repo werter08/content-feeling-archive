@@ -185,7 +185,7 @@ service cloud.firestore {
 
     function validCard(uid) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['listed', 'likes', 'name', 'handle', 'counts', 'top', 'listedAt', 'updatedAt'])
+      return d.keys().hasOnly(['prime', 'listed', 'likes', 'name', 'handle', 'counts', 'top', 'listedAt', 'updatedAt'])
         && d.keys().hasAll(['listed', 'likes', 'name', 'handle', 'counts', 'top', 'listedAt', 'updatedAt'])
         && d.listed is bool
         && d.name is string && d.name.size() <= 60
@@ -195,12 +195,13 @@ service cloud.firestore {
         && d.counts.get('series', 0) is int && d.counts.get('games', 0) is int
         && d.top is list && d.top.size() <= 5
         && okTop(d.top, 0) && okTop(d.top, 1) && okTop(d.top, 2) && okTop(d.top, 3) && okTop(d.top, 4)
+        && (!('prime' in d) || d.prime in ['', 'films', 'books', 'series', 'games'])
         && d.updatedAt == request.time
         && (d.listed
           ? !existsAfter(/databases/$(database)/documents/moderation/$(uid))
             && getAfter(/databases/$(database)/documents/users/$(uid)).data.get('access', '') == 'list'
             && getAfter(/databases/$(database)/documents/handles/$(d.handle)).data.uid == uid
-          : d.name == '' && d.handle == '' && d.counts.size() == 0 && d.top.size() == 0);
+          : d.name == '' && d.handle == '' && d.get('prime', '') == '' && d.counts.size() == 0 && d.top.size() == 0);
     }
 
     function likePath(uid) {

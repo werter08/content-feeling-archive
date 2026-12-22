@@ -709,5 +709,13 @@ Object.assign(EN, {
   'Данные': 'Data',
   'Разделы настроек': 'Settings sections',
   'Поделиться картинкой': 'Share as image',
+  'Prime-категория': 'Prime category',
+  'Твой главный каталог. Он виден на карточке в «Людях», и по нему тебя можно найти. «Авто» берёт каталог, где больше всего записей.': 'Your main catalog. It shows on your card in “People”, and others can find you by it. “Auto” takes the catalog with the most entries.',
+  'Авто': 'Auto',
+  'В этой категории пока никого': 'Nobody in this category yet',
+  'Показать всех': 'Show everyone',
+  'к прошлому году': 'vs last year',
+  'брошено': 'dropped',
+  'за год': 'this year',
 });
 export const hasEN = (k) => Object.prototype.hasOwnProperty.call(EN, k);

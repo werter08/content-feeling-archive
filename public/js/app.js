@@ -1973,7 +1973,7 @@ function renderShare() {
     <p class="err small" id="shareMsg"></p>`;
 }
 
-const myCard = () => buildCard(state.profile || {}, state.entries, state.hidden, state.settings.pins);
+const myCard = () => buildCard(state.profile || {}, state.entries, state.hidden, state.settings.pins, state.settings.prime);
 const cardReady = () => !readOnly() && visibleCats().every((c) => state.entries[c.id]);
 
 async function setAccess(access, undo = false) {
@@ -2037,7 +2037,8 @@ async function renderSettings() {
         <label class="fld"><span>${t('Ник')}</span><span class="at-in"><b>@</b><input id="setHandle" maxlength="24" value="${esc(pr.handle || '')}" placeholder="${esc(t('латиница, цифры и _, от 3 до 24 символов'))}" autocapitalize="off" spellcheck="false"></span></label>
       </div>
       <div class="set-row"><span id="profMsg" class="muted small"></span><button type="button" class="sm" data-act="save-profile">${t('Сохранить')}</button></div></section>
-    <section><h3>${t('Кто видит архив')} ${info(t('По ссылке: откроет только тот, у кого есть секретная ссылка, после входа через Google. Виден всем: архив есть в разделе «Люди». Гости видят открытые каталоги целиком, вместе с заметками и цитатами. Скрытые каталоги не видны.'))}</h3><div id="shareBox"></div></section>` : ''}
+    <section><h3>${t('Кто видит архив')} ${info(t('По ссылке: откроет только тот, у кого есть секретная ссылка, после входа через Google. Виден всем: архив есть в разделе «Люди». Гости видят открытые каталоги целиком, вместе с заметками и цитатами. Скрытые каталоги не видны.'))}</h3><div id="shareBox"></div></section>
+    <section><h3>${t('Prime-категория')} ${info(t('Твой главный каталог. Он виден на карточке в «Людях», и по нему тебя можно найти. «Авто» берёт каталог, где больше всего записей.'))}</h3>${segHTML('prime', state.hidden.includes(s.prime) ? '' : s.prime || '', [['', t('Авто')], ...visibleCats().map((c) => [c.id, cTitle(c)])])}</section>` : ''}
     ${signedIn ? `<section><h3>${t('Аккаунт')} ${info(t('Настройки синхронизируются между устройствами.'))}</h3>
       <div class="set-row"><span>${esc(pr.name || user.displayName || '')}<br><span class="muted small">${esc(user.email || '')}</span></span><button type="button" class="sm danger" data-act="sign-out">${t('Выйти')}</button></div></section>` : ''}
     </div>
@@ -2110,6 +2111,7 @@ function applySettings() {
 async function setSetting(name, val) {
   if (name === 'access') { setAccess(val); return; }
   state.settings[name] = name === 'scale' ? Number(val) : val;
+  if (name === 'prime') syncCard();
   syncSettings();
   applySettings();
   renderSettings();

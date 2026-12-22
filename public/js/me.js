@@ -27,47 +27,55 @@ export function createMe(ctx) {
   };
 
   // ---------- goals: this year, and the next one in December ----------
-  function goalsHTML() {
+  /** One tile per catalog: finished this year, and the goal if there is one. */
+  function tilesHTML(year) {
+    const now = new Date().getFullYear();
+    const can = year === now || year === now + 1;
+    const edit = ui.goalEdit === year;
+    return `<section class="goals" data-goals="${year}">
+      <div class="goal-tiles">${visibleCats().map((c) => {
+        const goal = goalOf(state.settings.goals, year, c.id), done = goalDone(state.entries[c.id], year);
+        return `<div class="goal" data-cat-c="${c.id}"><span>${esc(cTitle(c))}${goal && done >= goal ? icon('check') : ''}</span>
+          <div class="goal-n"><b>${done}</b>${edit ? `<label>${t('из')} <input type="number" inputmode="numeric" min="0" max="999" step="1" data-goal="${c.id}" value="${goal || ''}" placeholder="0" aria-label="${esc(t('Цель на {y}', { y: year }))}: ${esc(cTitle(c))}"></label>` : goal ? `<em>${t('из')} ${goal}</em>` : ''}</div>
+          <i class="bar${goal || edit ? '' : ' off'}"><b data-w="${goal ? Math.min(100, Math.round((done / goal) * 100)) : 0}"></b></i></div>`;
+      }).join('')}</div>
+      ${can ? `<button type="button" class="sm" data-me="goal-edit">${edit ? `${icon('check')}${t('Готово')}` : `${icon('edit')}${esc(t('Цель на {y}', { y: year }))}`}</button>` : ''}</section>`;
+  }
+
+  /** Goals of this year, or of the next one in December, when another year is on screen. */
+  function otherGoalsHTML(shown) {
     const d = new Date(), y = d.getFullYear();
-    return [y, ...(d.getMonth() === 11 ? [y + 1] : [])].map((year) => {
-      const edit = ui.goalEdit === year;
-      const rows = visibleCats().map((c) => ({ c, goal: goalOf(state.settings.goals, year, c.id), done: goalDone(state.entries[c.id], year) })).filter((x) => edit || x.goal);
-      if (!rows.length) return `<div class="goals-none" data-goals="${year}"><button type="button" class="sm" data-me="goal-edit">${icon('plus')}${esc(t('Цель на {y}', { y: year }))}</button></div>`;
-      return `<section class="goals" data-goals="${year}"><div class="goals-h"><h2>${esc(t('Цель на {y}', { y: year }))}</h2><button type="button" class="sm" data-me="goal-edit">${edit ? t('Готово') : rows.length ? t('Изменить') : t('Поставить цель')}</button></div>
-        ${rows.map(({ c, goal, done }) => `<div class="goal" data-cat-c="${c.id}"><span>${esc(cTitle(c))}</span>
-          <i class="bar"><b data-w="${goal ? Math.min(100, Math.round((done / goal) * 100)) : 0}"></b></i>
-          ${edit ? `<label>${done} ${t('из')} <input type="number" inputmode="numeric" min="0" max="999" step="1" data-goal="${c.id}" value="${goal || ''}" placeholder="0" aria-label="${esc(t('Цель на {y}', { y: year }))}: ${esc(cTitle(c))}"></label>` : `<em>${done >= goal ? icon('check') : ''}${esc(t('{n} из {m}', { n: done, m: goal }))}</em>`}</div>`).join('')}</section>`;
-    }).join('');
+    return [y, ...(d.getMonth() === 11 ? [y + 1] : [])].filter((x) => x !== shown).map((year) => (ui.goalEdit === year || visibleCats().some((c) => goalOf(state.settings.goals, year, c.id))
+      ? `<section class="me-sec"><h2>${year}</h2>${tilesHTML(year)}</section>`
+      : `<div class="goals-none" data-goals="${year}"><button type="button" class="sm" data-me="goal-edit">${icon('plus')}${esc(t('Цель на {y}', { y: year }))}</button></div>`)).join('');
   }
 
   function yearHTML() {
     const { years, r } = review();
-    if (!years.length) return `${goalsHTML()}<div class="empty"><p class="big">${t('Итоги появятся, когда у записей будут даты')}</p></div>`;
+    if (!years.length) return `${tilesHTML(new Date().getFullYear())}<div class="empty"><p class="big">${t('Итоги появятся, когда у записей будут даты')}</p></div>`;
     const i = years.indexOf(ui.year);
     const max = Math.max(1, ...r.months);
     const top = r.months.indexOf(Math.max(...r.months));
     const delta = r.prev ? r.total - r.prev : null;
     const quotes = yearQuotes(r);
+    const facts = [r.mean != null && [fmt1(r.mean), t('средняя')], delta != null && [(delta > 0 ? '+' : delta < 0 ? '−' : '') + Math.abs(delta), t('к прошлому году')], r.dropped && [r.dropped, t('брошено')]].filter(Boolean);
     return `<div class="yr-head">
         <button type="button" class="icon-btn" data-year="${years[i + 1] ?? ''}" ${years[i + 1] ? '' : 'disabled'} aria-label="${esc(t('Предыдущий год'))}">${icon('left')}</button>
         <b>${ui.year}</b>
         <button type="button" class="icon-btn" data-year="${years[i - 1] ?? ''}" ${years[i - 1] ? '' : 'disabled'} aria-label="${esc(t('Следующий год'))}">${icon('right')}</button>
-        <button type="button" class="primary" data-me="share"${r.total ? '' : ' disabled'}>${icon('share')}${t('Поделиться картинкой')}</button>
+        <button type="button" data-me="share"${r.total ? '' : ' disabled'}>${icon('share')}${t('Поделиться картинкой')}</button>
       </div>
-      ${goalsHTML()}
-      <div class="yr-grid">
-        <div class="fig yr-total"><b>${r.total}</b><span>${[t('закончено за год'), delta != null ? t('{d} к прошлому году', { d: (delta > 0 ? '+' : delta < 0 ? '−' : '') + Math.abs(delta) }) : '', r.dropped ? t('брошено: {n}', { n: r.dropped }) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
-        <div class="fig"><b>${fmt1(r.mean)}</b><span>${t('средняя общая оценка')}</span></div>
-        <div class="fig yr-cats">${r.byCat.map((x) => `<span data-cat-c="${x.c.id}"><em>${x.n}</em>${esc(cTitle(x.c))}</span>`).join('')}</div>
-        <div class="months"><div class="mhead"><b>${esc(t(MONTHS_FULL[top]))}</b><span>${t('самый насыщенный месяц')}</span></div>
-          <div class="mbars">${r.months.map((n, m) => `<div class="m${m === top && n ? ' now' : ''}" title="${esc(t(MONTHS_FULL[m]))}: ${n}"><i data-h="${Math.round((n / max) * 100)}"></i><small>${esc(t(MONTHS_FULL[m])[0].toUpperCase())}</small></div>`).join('')}</div></div>
-      </div>
+      ${tilesHTML(ui.year)}
+      <section class="panel yr-months"><div class="yr-sum"><p class="yr-total"><b>${r.total}</b> ${t('за год')}</p>${facts.map(([n, l]) => `<p><b>${esc(n)}</b> ${l}</p>`).join('')}</div>
+        <div class="mbars">${r.months.map((n, m) => `<div class="m${m === top && n ? ' now' : ''}" title="${esc(t(MONTHS_FULL[m]))}: ${n}"><small class="mn">${n || ''}</small><i data-h="${Math.round((n / max) * 74)}"></i><small>${esc(t(MONTHS_FULL[m]).slice(0, 3))}</small></div>`).join('')}</div></section>
       ${r.best.length ? `<section class="me-sec"><h2>${t('Лучшее за год')}</h2><div class="grid yr-best">${r.best.map((x) => open(x.c, x.e, `${posterHTML(x.e.values, { ring: false })}${underCover(showTitle(x.e.values), cTitle(x.c), '', x.e.values.overall)}`, 'card')).join('')}</div></section>` : ''}
-      ${r.worst ? `<section class="me-sec"><h2>${t('Разочарование года')}</h2>${rowHTML(r.worst.c, r.worst.e, dispScore(r.worst.e.values.overall))}</section>` : ''}
-      ${r.genres.length || r.authors.length ? `<section class="me-sec me-two">
-        ${r.genres.length ? `<div><h2>${t('Жанры года')}</h2>${tallyHTML(r.genres)}</div>` : ''}
-        ${r.authors.length ? `<div><h2>${t('Авторы года')}</h2>${tallyHTML(r.authors)}</div>` : ''}</section>` : ''}
-      ${quotes.length ? `<section class="me-sec"><h2>${t('Цитаты года')}</h2><ol class="q-list">${quotes.map((q) => quoteHTML(q)).join('')}</ol></section>` : ''}`;
+      <div class="me-panels">
+        ${r.genres.length ? `<section class="panel"><h2>${t('Жанры года')}</h2>${tallyHTML(r.genres)}</section>` : ''}
+        ${r.authors.length ? `<section class="panel"><h2>${t('Авторы года')}</h2>${tallyHTML(r.authors)}</section>` : ''}
+        ${r.worst ? `<section class="panel"><h2>${t('Разочарование года')}</h2>${rowHTML(r.worst.c, r.worst.e, dispScore(r.worst.e.values.overall))}</section>` : ''}
+      </div>
+      ${quotes.length ? `<section class="me-sec"><h2>${t('Цитаты года')}</h2><ol class="q-list q-cols">${quotes.map((q) => quoteHTML(q)).join('')}</ol></section>` : ''}
+      <div class="me-sec">${otherGoalsHTML(ui.year)}</div>`;
   }
 
   /** One quote from each of the best quoted books of the year. */
@@ -88,16 +96,21 @@ export function createMe(ctx) {
     const c = getCatalog(ui.tasteCat);
     const p = tasteProfile(c, state.entries[c.id] || []);
     const strength = (r) => (r >= 0.7 ? t('сильно') : r >= 0.4 ? t('заметно') : r >= 0.15 ? t('слабо') : t('почти нет'));
-    const chips = `<div class="chips me-cats">${cats.map((x) => `<button type="button" class="chip" data-taste="${x.id}" aria-pressed="${x.id === c.id}">${esc(cTitle(x))}</button>`).join('')}</div>`;
+    const chips = `<div class="seg me-cats" role="tablist" aria-label="${esc(t('Каталоги'))}">${cats.map((x) => `<button type="button" role="tab" data-taste="${x.id}" aria-selected="${x.id === c.id}">${esc(cTitle(x))}</button>`).join('')}</div>`;
+    const lead = p.drivers.filter((d) => d.r >= 0.4).slice(0, 2).map((d) => label(d.f));
     if (!p.drivers.length && !p.genres.length) {
       return `${chips}<div class="empty"><p class="big">${t('Пока мало оценок')}</p><p>${t('Нужно хотя бы 5 записей с общей оценкой и оценками по категориям. Сейчас с общей: {n}.', { n: p.rated })}</p></div>`;
     }
     return `${chips}
-      ${p.drivers.length ? `<section class="me-sec"><h2>${t('Что решает твою оценку')} ${info(t('Насколько оценка категории совпадает с общей: если она высокая, высокая и общая. Чем меньше записей, тем грубее вывод.'))}</h2>
+      <div class="me-panels" data-cat-c="${c.id}">
+      ${p.drivers.length ? `<section class="panel"><h2>${t('Что решает твою оценку')} ${info(t('Насколько оценка категории совпадает с общей: если она высокая, высокая и общая. Чем меньше записей, тем грубее вывод.'))}</h2>
+        ${lead.length ? `<p class="lead-in">${esc(lead.join(', '))}</p>` : ''}
         <ul class="tally drivers">${p.drivers.map((d, i) => `<li${i < 3 && d.r >= 0.4 ? ' class="hi"' : ''}><span>${esc(label(d.f))}</span><i><b data-w="${Math.max(2, Math.round(d.r * 100))}"></b></i><em>${strength(d.r)}</em></li>`).join('')}</ul></section>` : ''}
-      ${p.genres.length ? `<section class="me-sec"><h2>${t('Жанры по твоим оценкам')}</h2>
-        <ul class="tally">${p.genres.map((g) => `<li><span>${esc(g.name)} <small>${g.n}</small></span><i><b data-w="${Math.round(g.mean * 10)}"></b></i><em>${fmt1(g.mean)}</em></li>`).join('')}</ul></section>` : ''}
-      <section class="me-sec" id="versus">${versusHTML(c)}</section>`;
+      ${p.genres.length ? `<section class="panel"><h2>${t('Жанры по твоим оценкам')}</h2>
+        <p class="lead-in">${esc(p.genres[0].name)}</p>
+        <ul class="tally">${p.genres.map((g, i) => `<li${i ? '' : ' class="hi"'}><span>${esc(g.name)} <small>${g.n}</small></span><i><b data-w="${Math.round(g.mean * 10)}"></b></i><em>${fmt1(g.mean)}</em></li>`).join('')}</ul></section>` : ''}
+      </div>
+      <section class="panel" id="versus">${versusHTML(c)}</section>`;
   }
 
   const srcOf = (c) => (c.id === 'books' ? 'Fantlab, Open Library' : c.id === 'series' ? 'IMDb, TVmaze' : 'IMDb');
@@ -109,7 +122,7 @@ export function createMe(ctx) {
     if (!n) return `${head}<p class="muted">${t('Для этих записей не нашлось чужих оценок')}</p>`;
     const text = Math.abs(diff) < 0.3 ? t('В среднем ты согласен с большинством') : t(diff > 0 ? 'Ты щедрее большинства на {d}' : 'Ты строже большинства на {d}', { d: fmt1(Math.abs(diff)) });
     const col = (title, list) => (list.length ? `<div><h3>${title}</h3>${list.map((r) => rowHTML(c, r.e, `${esc(dispScore(r.e.values.overall))}<small>${esc(r.pub.label)} ${fmt1(r.pub.value)}</small>`)).join('')}</div>` : '');
-    return `${head}<p class="vs-lead">${text}</p><div class="me-two">${col(t('Тебе понравилось больше'), higher)}${col(t('Тебе понравилось меньше'), lower)}</div>`;
+    return `${head}<p class="lead-in">${text}</p><div class="me-two">${col(t('Тебе понравилось больше'), higher)}${col(t('Тебе понравилось меньше'), lower)}</div>`;
   }
 
   async function loadVersus(c) {
@@ -147,8 +160,8 @@ export function createMe(ctx) {
   function quoteHTML(q, cls = '') {
     const e = books().find((x) => x.id === q.entryId);
     if (!e) return '';
-    return `<li class="q ${cls}" data-mq="${esc(q.entryId)}:${esc(q.id)}"><blockquote>${esc(q.text)}</blockquote>
-      <footer><button type="button" class="q-src" data-go="books:${esc(e.id)}">${esc([showTitle(e.values), creatorOf(e.values), q.page && t('стр. {n}', { n: q.page })].filter(Boolean).join(' · '))}</button>
+    return `<li class="q has-src ${cls}" data-mq="${esc(q.entryId)}:${esc(q.id)}"><blockquote>${esc(q.text)}</blockquote>
+      <footer><button type="button" class="q-src" data-go="books:${esc(e.id)}">${posterHTML(e.values, { cls: 'mini', ring: false })}<span><b>${esc(showTitle(e.values))}</b><small>${esc([creatorOf(e.values), q.page && t('стр. {n}', { n: q.page })].filter(Boolean).join(' · '))}</small></span></button>
       <span class="q-acts"><button type="button" class="icon-btn" data-me="copy" aria-label="${esc(t('Скопировать'))}" title="${esc(t('Скопировать'))}">${icon('copy')}</button></span></footer></li>`;
   }
 
@@ -169,8 +182,8 @@ export function createMe(ctx) {
     const names = new Map(books().map((e) => [e.id, normTitle(`${e.values.title} ${e.values.titleEn || ''} ${e.values.author || ''}`)]));
     const list = ui.quotes.filter((x) => names.has(x.entryId) && (!q || normTitle(x.text).includes(q) || names.get(x.entryId).includes(q)));
     if (!list.length) return `<p class="muted">${t('Ничего не нашлось')}</p>`;
-    return `<p class="muted small">${list.length} ${plural(list.length, ['цитата', 'цитаты', 'цитат'], ['quote', 'quotes'])}</p>
-      <ol class="q-list">${list.slice(0, ui.shown).map((x) => quoteHTML(x)).join('')}</ol>
+    return `<p class="muted">${list.length} ${plural(list.length, ['цитата', 'цитаты', 'цитат'], ['quote', 'quotes'])}</p>
+      <ol class="q-list q-cols">${list.slice(0, ui.shown).map((x) => quoteHTML(x)).join('')}</ol>
       ${list.length > ui.shown ? `<button type="button" class="ghost q-more" data-me="more">${t('Показать ещё')}</button>` : ''}`;
   }
 

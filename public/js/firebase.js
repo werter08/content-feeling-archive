@@ -121,7 +121,7 @@ export async function resolvePublic(handle) {
 const cardRef = (uid) => fsM.doc(db, 'directory', uid || auth.currentUser?.uid);
 const shareRef = () => fsM.doc(profileRef(), 'private', 'share');
 const guestsCol = () => fsM.collection(profileRef(), 'guests');
-const BLANK = { listed: false, name: '', handle: '', counts: {}, top: [] };
+const BLANK = { listed: false, name: '', handle: '', prime: '', counts: {}, top: [] };
 
 /** Switches who can see the archive. The people-page card changes in the same write. */
 export async function setAccess(access, card) {
@@ -189,10 +189,10 @@ const withLike = async (snap) => {
   return { ...snap.data(), uid: snap.id, liked: !!liked };
 };
 
-/** One page of open archives: sort 'likes' or 'new'. */
-export async function listPeople(sort, after) {
+/** One page of open archives: sort 'likes' or 'new', optionally only one main catalog. */
+export async function listPeople(sort, after, prime = '') {
   const snap = await fsM.getDocsFromServer(fsM.query(fsM.collection(db, 'directory'), fsM.where('listed', '==', true),
-    fsM.orderBy(sort === 'new' ? 'listedAt' : 'likes', 'desc'), ...(after ? [fsM.startAfter(after)] : []), fsM.limit(PEOPLE)));
+    ...(prime ? [fsM.where('prime', '==', prime)] : []), fsM.orderBy(sort === 'new' ? 'listedAt' : 'likes', 'desc'), ...(after ? [fsM.startAfter(after)] : []), fsM.limit(PEOPLE)));
   return { items: await Promise.all(snap.docs.map(withLike)), next: snap.docs.length === PEOPLE ? snap.docs.at(-1) : null };
 }
 
