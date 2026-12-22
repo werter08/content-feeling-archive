@@ -5,6 +5,7 @@
   },
   "hosting": {
     "public": "public",
+    "predeploy": ["node scripts/stamp.mjs"],
     "ignore": ["firebase.json", "**/.*", "firebase-config.example.js"],
     "headers": [
       {

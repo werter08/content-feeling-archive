@@ -2562,12 +2562,48 @@ function parseHash() {
   return { handle, link, base, listId: id && /^[\w-]{1,128}$/.test(id) ? id : null, page: base ? null : c === 'people' ? 'people' : c === 'me' ? (PAGES.includes(v) ? v : 'year') : null, c: getCatalog(c) ? c : null, v: v === 'recs' ? 'recs' : 'archive' };
 }
 
+// The last seen archive, kept on this device: shown at once while Firebase signs in.
+let snapTimer;
+function saveSnap() {
+  clearTimeout(snapTimer);
+  const uid = fb.currentUser()?.uid;
+  snapTimer = setTimeout(() => {
+    if (!uid || state.pub || fb.currentUser()?.uid !== uid || !visibleCats().every((c) => state.entries[c.id])) return;
+    try { localStorage.setItem('snap', JSON.stringify({ uid, entries: state.entries })); } catch { localStorage.removeItem('snap'); } // too big: load the usual way
+  }, 400);
+}
+
+let warm = null; // the snapshot on screen, until sign-in is confirmed
+let heldTap = null;
+function showSnap() {
+  const h = parseHash();
+  const snap = store.get('snap', null);
+  if (!snap?.uid || !snap.entries || h.base || h.page) return;
+  warm = snap;
+  state.entries = snap.entries;
+  for (const id of ['app', 'tabs', 'account']) $(id).hidden = false;
+  $('boot').hidden = true;
+  const saved = store.get('cat', null);
+  selectCat(h.c || (getCatalog(saved) ? saved : visibleCats()[0].id), 'archive');
+}
+// A tap before Firebase is ready is kept and done right after.
+document.addEventListener('click', (e) => {
+  if (!warm) return;
+  const el = e.target.closest('button, a, summary, [data-id]');
+  if (!el) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  heldTap = el;
+}, true);
+
 function watchAll(ownerUid) {
   for (const c of CATALOGS) {
     if (ownerUid && hiddenCats().includes(c.id)) continue;
     state.unsub.push(fb.watchEntries(c.id, (entries) => {
+      const same = JSON.stringify(state.entries[c.id]) === JSON.stringify(entries); // already on screen from the last visit
       state.entries[c.id] = entries;
-      if (state.page || c.id === state.cat) render(); else renderTabs();
+      if (!ownerUid) saveSnap();
+      if (same) { /* nothing to redraw */ } else if (state.page || c.id === state.cat) render(); else renderTabs();
       syncCard();
       warmPosters(entries);
     }, (err) => {
@@ -2621,7 +2657,12 @@ async function startPublic(hh, user) {
 
 function onUser(user) {
   navReady = false;
+  const kept = warm && user && user.uid === warm.uid ? warm.entries : null;
+  const tap = kept && heldTap;
+  warm = heldTap = null;
   stopWatching();
+  if (kept) state.entries = kept;
+  if (!user) { clearTimeout(snapTimer); localStorage.removeItem('snap'); }
   me.reset();
   state.page = null;
   state.profileUnsub?.();
@@ -2643,11 +2684,12 @@ function onUser(user) {
     if (p?.name) $('who').textContent = p.name;
     if (first && (p?.settings || p?.hidden)) {
       const { pins, goals, ...rest } = p.settings || {};
+      const before = JSON.stringify([state.settings, state.hidden]);
       Object.assign(state.settings, rest);
       state.hidden = p.hidden || [];
       store.set('settings', state.settings);
       store.set('hidden', state.hidden);
-      applySettings();
+      if (JSON.stringify([state.settings, state.hidden]) === before) renderBackupBar(); else applySettings();
     } else if (first) syncSettings(); // first device: upload local settings
     first = false;
     extrasChanged();
@@ -2658,11 +2700,12 @@ function onUser(user) {
   watchAll();
   const h = parseHash();
   const saved = store.get('cat', null);
-  selectCat(h.c || (getCatalog(saved) ? saved : visibleCats()[0].id), 'archive'); // a fresh start is always the archive
+  if (!kept) selectCat(h.c || (getCatalog(saved) ? saved : visibleCats()[0].id), 'archive'); // a fresh start is always the archive
   if (h.page) openPage(h.page, h.listId);
   navReady = true;
   state.blocks = null;
   setTimeout(remindDraft, 1500);
+  if (tap?.isConnected) tap.click();
 }
 
 // ---------- events ----------
@@ -3276,12 +3319,14 @@ if ([...$('sort').options].some((o) => o.value === store.get('sort', ''))) $('so
 captureStatic(document.head);
 applyStatic();
 renderWall();
+try { showSnap(); } catch (e) { console.warn('snapshot', e); warm = null; }
 try {
   fb = await import('./firebase.js');
   configurePosters({ lang: state.settings.lang, omdbKey: fb.omdbKey });
   fb.onUser(onUser);
 } catch (err) {
   console.error(err);
+  $('boot').hidden = false;
   $('boot').textContent = /firebase-config/.test(String(err?.message))
     ? t('Нет файла firebase-config.js — скопируй firebase-config.example.js и вставь конфиг проекта.')
     : t('Не удалось подключиться к Firebase: {e}', { e: err.message });

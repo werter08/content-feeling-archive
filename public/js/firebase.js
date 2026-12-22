@@ -7,26 +7,17 @@ import { KEY_RE, newKey } from './share.js';
 const V = '13.4.0';
 const CDN = `https://www.gstatic.com/firebasejs/${V}`;
 
-const [{ initializeApp }, authM, fsM, aiM] = await Promise.all([
+const [{ initializeApp }, authM, fsM, cfg] = await Promise.all([
   import(`${CDN}/firebase-app.js`),
   import(`${CDN}/firebase-auth.js`),
   import(`${CDN}/firebase-firestore.js`),
-  import(`${CDN}/firebase-ai.js`),
+  import('../firebase-config.js'),
 ]);
-const cfg = await import('../firebase-config.js');
 const { firebaseConfig, appCheckSiteKey, aiModel } = cfg;
 // Optional free OMDb key for IMDb ratings (omdbapi.com). Public by nature, like the web config.
 export const omdbKey = typeof cfg.omdbKey === 'string' ? cfg.omdbKey : '';
 
 const app = initializeApp(firebaseConfig);
-
-// App Check stops other sites from spending your free Gemini quota with
-// your (public) config. Strongly recommended once deployed.
-if (appCheckSiteKey) {
-  // Fraud Defense (reCAPTCHA Enterprise) key; classic v3 is deprecated in App Check.
-  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`${CDN}/firebase-app-check.js`);
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
-}
 
 const auth = authM.getAuth(app);
 let db;
@@ -39,10 +30,21 @@ try {
   db = fsM.getFirestore(app);
 }
 
-const model = aiM.getGenerativeModel(aiM.getAI(app, { backend: new aiM.GoogleAIBackend() }), {
-  model: aiModel || 'gemini-3.5-flash-lite',
-  generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-});
+// The AI kit and its bot check load on the first AI request: opening the archive needs neither.
+let modelReady;
+const getModel = () => (modelReady ||= (async () => {
+  const [aiM, checkM] = await Promise.all([
+    import(`${CDN}/firebase-ai.js`),
+    appCheckSiteKey ? import(`${CDN}/firebase-app-check.js`) : null,
+  ]);
+  // App Check stops other sites from spending your free Gemini quota with your (public) config.
+  // Fraud Defense (reCAPTCHA Enterprise) key; classic v3 is deprecated in App Check.
+  if (checkM) checkM.initializeAppCheck(app, { provider: new checkM.ReCaptchaEnterpriseProvider(appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+  return aiM.getGenerativeModel(aiM.getAI(app, { backend: new aiM.GoogleAIBackend() }), {
+    model: aiModel || 'gemini-3.5-flash-lite',
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+  });
+})().catch((e) => { modelReady = null; throw e; })); // offline: try again next time
 
 const MAX_BATCH = 450; // Firestore allows 500 writes per batch
 
@@ -429,7 +431,7 @@ export async function importEntries(cat, rows, replace) {
 export const currentUser = () => auth.currentUser;
 
 export async function generate(system, prompt, { temperature = 0.1 } = {}) {
-  const res = await model.generateContent({
+  const res = await (await getModel()).generateContent({
     systemInstruction: { role: 'system', parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: { responseMimeType: 'application/json', temperature },

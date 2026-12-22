@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<!-- Bump on every deploy that changes headers: an unchanged page is revalidated (304) and the browser keeps its old CSP. -->
-<meta name="build" content="2026-12-22.5">
+<!-- Set by scripts/stamp.mjs on deploy: a new value makes sw.js fetch the site again. -->
+<meta name="build" content="2273215273e0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Архив впечатлений</title>
 <meta name="description" content="Личный архив фильмов, книг, сериалов и игр: оценки по категориям, заметки, постеры и подборки от ИИ.">
@@ -17,7 +17,37 @@
 <link rel="preconnect" href="https://static.tvmaze.com">
 <link rel="dns-prefetch" href="https://covers.openlibrary.org">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/style.css">
+<!-- preload:start -->
+<link rel="modulepreload" href="/js/app.js">
+<link rel="modulepreload" href="/js/catalogs.js">
+<link rel="modulepreload" href="/js/franchise.js">
+<link rel="modulepreload" href="/js/posters.js">
+<link rel="modulepreload" href="/js/fantlab.js">
+<link rel="modulepreload" href="/js/insights.js">
+<link rel="modulepreload" href="/js/progress.js">
+<link rel="modulepreload" href="/js/backup.js">
+<link rel="modulepreload" href="/js/lists.js">
+<link rel="modulepreload" href="/js/search.js">
+<link rel="modulepreload" href="/js/i18n.js">
+<link rel="modulepreload" href="/js/readera.js">
+<link rel="modulepreload" href="/js/zip.js">
+<link rel="modulepreload" href="/js/me.js">
+<link rel="modulepreload" href="/js/people.js">
+<link rel="modulepreload" href="/js/share.js">
+<link rel="modulepreload" href="/js/bookkind.js">
+<link rel="modulepreload" href="/js/csv.js">
+<link rel="modulepreload" href="/js/ai.js">
+<link rel="modulepreload" href="/js/ratings.js">
+<link rel="modulepreload" href="/js/series.js">
+<link rel="modulepreload" href="/js/recs.js">
+<link rel="modulepreload" href="/js/smartimport.js">
+<link rel="modulepreload" href="/js/firebase.js">
+<link rel="modulepreload" href="/firebase-config.js">
+<link rel="modulepreload" crossorigin href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
+<link rel="modulepreload" crossorigin href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
+<link rel="modulepreload" crossorigin href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js">
+<!-- preload:end -->
 </head>
 <body>
 <svg width="0" height="0" class="defs" aria-hidden="true">

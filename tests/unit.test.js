@@ -751,3 +751,10 @@ test('lists, favourites and goals: cleaning, moving, card and backup round trip'
   const same = planRestore(b, { films }, new Map(), false, extras);
   assert.deepEqual([same.lists, same.pins, same.goals], [[], null, null]);
 });
+
+test('index.html preloads every module, so nothing loads in a chain', async () => {
+  const { withPreloads, modules } = await import('../scripts/stamp.mjs');
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.equal(html, withPreloads(html), 'run: node scripts/stamp.mjs');
+  assert.ok(modules().includes('js/firebase.js') && modules().includes('firebase-config.js') && modules().includes('js/i18n.js'));
+});
